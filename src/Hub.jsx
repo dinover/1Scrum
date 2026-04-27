@@ -8,9 +8,9 @@ const APPS = [
     tagline: 'Retrospectivas ágiles',
     description: 'Organizá notas en columnas colaborativas con votación en tiempo real. Exportá el resultado como HTML.',
     emoji: '🔄',
-    color: 'from-violet-600 to-purple-600',
-    bg: 'bg-violet-50 dark:bg-violet-900/20',
-    border: 'border-violet-200 dark:border-violet-800',
+    badge: 'from-violet-600 to-purple-600',
+    cardLight: 'bg-violet-50 border-violet-200 hover:border-violet-400 hover:bg-violet-100',
+    cardDark:  'dark:bg-violet-950/60 dark:border-violet-600 dark:hover:border-violet-400 dark:hover:bg-violet-900/80',
     available: true,
   },
   {
@@ -20,9 +20,9 @@ const APPS = [
     tagline: 'Planning Poker',
     description: 'Estimá user stories con tu equipo usando cartas. Fibonacci, T-shirt o potencias de 2.',
     emoji: '🃏',
-    color: 'from-teal-600 to-cyan-600',
-    bg: 'bg-teal-50 dark:bg-teal-900/20',
-    border: 'border-teal-200 dark:border-teal-800',
+    badge: 'from-teal-600 to-cyan-600',
+    cardLight: 'bg-teal-50 border-teal-200 hover:border-teal-400 hover:bg-teal-100',
+    cardDark:  'dark:bg-teal-950/60 dark:border-teal-600 dark:hover:border-teal-400 dark:hover:bg-teal-900/80',
     available: true,
   },
   {
@@ -30,11 +30,11 @@ const APPS = [
     path: '/daily',
     name: '1Daily',
     tagline: 'Daily Standup',
-    description: 'Estructura tu daily de 15 minutos con timer por participante y registro de impedimentos.',
+    description: 'Estructurá tu daily de 15 minutos con timer por participante y registro de impedimentos.',
     emoji: '☀️',
-    color: 'from-amber-500 to-orange-500',
-    bg: 'bg-amber-50 dark:bg-amber-900/20',
-    border: 'border-amber-200 dark:border-amber-800',
+    badge: 'from-amber-500 to-orange-500',
+    cardLight: 'bg-amber-50 border-amber-200',
+    cardDark:  'dark:bg-amber-950/40 dark:border-amber-800',
     available: false,
   },
 ];
@@ -44,6 +44,7 @@ function Hub({ darkMode, toggleDarkMode }) {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6">
+
       {/* Header */}
       <div className="text-center mb-12 select-none">
         <button
@@ -54,11 +55,14 @@ function Hub({ darkMode, toggleDarkMode }) {
           <img
             src={darkMode ? '/logoInverted.png' : '/logo.png'}
             alt="1Scrum logo"
-            className="h-24 w-auto mx-auto"
+            className="h-24 w-auto mx-auto drop-shadow-lg"
           />
         </button>
-        <h1 className="text-4xl font-bold text-white mb-2 drop-shadow">1Scrum</h1>
+        <h1 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">1Scrum</h1>
         <p className="text-white/70 text-lg">Tu kit ágil, gratis y sin registro</p>
+        <p className="text-white/40 text-sm mt-1">
+          {darkMode ? '🌙 Modo oscuro' : '☀️ Modo claro'} — click en el logo para cambiar
+        </p>
       </div>
 
       {/* App cards */}
@@ -69,13 +73,12 @@ function Hub({ darkMode, toggleDarkMode }) {
             onClick={() => app.available && navigate(app.path)}
             disabled={!app.available}
             className={`
-              relative text-left p-6 rounded-3xl border transition-all duration-200
-              ${app.bg} ${app.border}
+              relative text-left p-6 rounded-3xl border-2 transition-all duration-200
+              ${app.cardLight} ${app.cardDark}
               ${app.available
                 ? 'hover:shadow-large hover:-translate-y-1 cursor-pointer'
-                : 'opacity-60 cursor-not-allowed'
+                : 'opacity-50 cursor-not-allowed'
               }
-              bg-white dark:bg-gray-800
             `}
           >
             {!app.available && (
@@ -84,11 +87,11 @@ function Hub({ darkMode, toggleDarkMode }) {
               </span>
             )}
             <div className="text-4xl mb-4">{app.emoji}</div>
-            <div className={`inline-block text-xs font-bold px-3 py-1 rounded-full bg-gradient-to-r ${app.color} text-white mb-3`}>
+            <div className={`inline-block text-xs font-bold px-3 py-1 rounded-full bg-gradient-to-r ${app.badge} text-white mb-3 shadow-soft`}>
               {app.name}
             </div>
-            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-1">{app.tagline}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{app.description}</p>
+            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">{app.tagline}</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-300 leading-relaxed">{app.description}</p>
           </button>
         ))}
       </div>

@@ -19,6 +19,8 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    # Fallback for client-side routing (React Router)
+    # Every path that doesn't match a static file rewrites to index.html
 
   # Backend (Node.js + Socket.io — all namespaces)
   - type: web

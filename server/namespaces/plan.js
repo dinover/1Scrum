@@ -189,6 +189,12 @@ export function registerPlanNamespace(io) {
       if (socket.data.sessionId) {
         const session = sessions.get(socket.data.sessionId);
         if (session) {
+          // If the leader disconnects, clear leaderId so they can reclaim
+          // the role when they reconnect (same logic as retro namespace)
+          if (session.leaderId === socket.id) {
+            session.leaderId = null;
+            console.log(`[plan] Leader disconnected from session ${socket.data.sessionId}, leaderId cleared`);
+          }
           session.participants = session.participants.filter(p => p.id !== socket.id);
           plan.to(socket.data.sessionId).emit('participants-updated', session.participants);
         }
