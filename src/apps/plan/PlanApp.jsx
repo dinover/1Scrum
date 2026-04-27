@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSocket } from '../../shared/hooks/useSocket';
 import { useLocalName } from '../../shared/hooks/useLocalName';
@@ -19,6 +19,30 @@ function PlanApp({ darkMode, toggleDarkMode }) {
   const [isLeader, setIsLeader] = useState(false);
   const [inSession, setInSession] = useState(false);
 
+  // Handle ?session= deep link — same pattern as RetroApp
+  useEffect(() => {
+    if (inSession || !userName) return;
+    const params = new URLSearchParams(window.location.search);
+    const sessionParam = params.get('session');
+    if (!sessionParam) return;
+
+    const check = () => {
+      socket.emit('check-session', { sessionId: sessionParam }, ({ exists }) => {
+        if (exists) {
+          const savedLeader = localStorage.getItem(`1scrum_plan_leader_${sessionParam}`);
+          setSessionId(sessionParam);
+          setIsLeader(savedLeader === userName);
+          setInSession(true);
+          window.history.replaceState({}, '', '/plan');
+        }
+        // If session not found, stay on PlanHome so user sees the normal screen
+      });
+    };
+
+    if (socket.connected) check();
+    else socket.once('connect', check);
+  }, [userName, inSession, socket]);
+
   const handleAccept = () => { acceptConsent(); setConsent(true); };
 
   const handleCreate = (name, deckType = 'fibonacci') => {
@@ -27,7 +51,7 @@ function PlanApp({ darkMode, toggleDarkMode }) {
     setSessionId(code);
     setIsLeader(true);
     localStorage.setItem('1scrum_plan_pendingDeck', deckType);
-    // Persist leader identity so reconnection works after page refresh
+    // Persist leader identity so reconnect after page refresh works
     localStorage.setItem(`1scrum_plan_leader_${code}`, userName);
     setInSession(true);
   };
@@ -37,11 +61,9 @@ function PlanApp({ darkMode, toggleDarkMode }) {
       const check = () => {
         socket.emit('check-session', { sessionId: code }, ({ exists }) => {
           if (exists) {
-            setSessionId(code);
-            // If this user created the session originally, rejoin as leader
             const savedLeader = localStorage.getItem(`1scrum_plan_leader_${code}`);
-            const rejoiningAsLeader = savedLeader === userName;
-            setIsLeader(rejoiningAsLeader);
+            setSessionId(code);
+            setIsLeader(savedLeader === userName);
             setInSession(true);
           }
           resolve(exists);
