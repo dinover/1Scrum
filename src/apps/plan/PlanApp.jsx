@@ -27,6 +27,8 @@ function PlanApp({ darkMode, toggleDarkMode }) {
     setSessionId(code);
     setIsLeader(true);
     localStorage.setItem('1scrum_plan_pendingDeck', deckType);
+    // Persist leader identity so reconnection works after page refresh
+    localStorage.setItem(`1scrum_plan_leader_${code}`, userName);
     setInSession(true);
   };
 
@@ -34,7 +36,14 @@ function PlanApp({ darkMode, toggleDarkMode }) {
     return new Promise((resolve) => {
       const check = () => {
         socket.emit('check-session', { sessionId: code }, ({ exists }) => {
-          if (exists) { setSessionId(code); setIsLeader(false); setInSession(true); }
+          if (exists) {
+            setSessionId(code);
+            // If this user created the session originally, rejoin as leader
+            const savedLeader = localStorage.getItem(`1scrum_plan_leader_${code}`);
+            const rejoiningAsLeader = savedLeader === userName;
+            setIsLeader(rejoiningAsLeader);
+            setInSession(true);
+          }
           resolve(exists);
         });
       };

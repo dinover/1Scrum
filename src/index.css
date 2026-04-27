@@ -17,6 +17,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: linear-gradient(135deg, #5B21B6 0%, #7C3AED 50%, #6D28D9 100%);
   background-attachment: fixed;
+  transition: background 0.3s ease;
+}
+
+/* Dark mode: deeper, moodier background */
+.dark body {
+  background: linear-gradient(135deg, #1e1035 0%, #2d1b69 50%, #1a0f3d 100%);
 }
 
 #root {
