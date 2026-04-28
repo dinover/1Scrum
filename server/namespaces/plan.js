@@ -136,19 +136,22 @@ export function registerPlanNamespace(io) {
     socket.on('reset-vote', ({ sessionId }) => {
       const session = sessions.get(sessionId);
       if (session && session.leaderId === socket.id) {
-        // Save round to history before resetting
+        // Save round to history before resetting, then broadcast it
+        let savedRound = null;
         if (session.currentStory && Object.keys(session.votes).length > 0) {
-          session.history.push({
+          savedRound = {
             story: session.currentStory,
             votes: { ...session.votes },
             participants: session.participants.map(p => ({ id: p.id, name: p.name })),
             timestamp: Date.now()
-          });
+          };
+          session.history.push(savedRound);
         }
         session.votes = {};
         session.revealed = false;
         session.participants = session.participants.map(p => ({ ...p, hasVoted: false }));
-        plan.to(sessionId).emit('vote-reset');
+        // Include the saved round so clients can append it to their local history
+        plan.to(sessionId).emit('vote-reset', { savedRound });
         plan.to(sessionId).emit('participants-updated', session.participants);
       }
     });

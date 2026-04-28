@@ -84,7 +84,11 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
       setRevealed(true);
     };
 
-    const onVoteReset = () => {
+    const onVoteReset = ({ savedRound } = {}) => {
+      // Append the completed round to local history if the backend sent it
+      if (savedRound) {
+        setHistory(prev => [savedRound, ...prev]);
+      }
       setVotes({});
       setRevealed(false);
       setMyVote(null);
@@ -139,6 +143,12 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
 
   const handleReveal = () => socket.emit('reveal-votes', { sessionId });
   const handleReset = () => socket.emit('reset-vote', { sessionId });
+  // Reset votes AND immediately open the story editor for the next story
+  const handleNewStory = () => {
+    socket.emit('reset-vote', { sessionId });
+    setIsEditingStory(true);
+    setStoryInput('');
+  };
   const handleChangeDeck = (dt) => socket.emit('change-deck', { sessionId, deckType: dt });
 
   const copyShareLink = () => {
@@ -328,9 +338,22 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
                 {hasConsensus ? '🎉 ¡Consenso!' : '📊 Resultados'}
               </h2>
               {isLeader && (
-                <button onClick={handleReset} className="px-5 py-2 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-2xl font-semibold hover:from-teal-500 hover:to-cyan-500 transition-all duration-200 shadow-soft">
-                  🔄 Nueva ronda
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleReset}
+                    className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-2xl font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 text-sm"
+                    title="Misma historia, nueva votación"
+                  >
+                    🔄 Nueva ronda
+                  </button>
+                  <button
+                    onClick={handleNewStory}
+                    className="px-4 py-2 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-2xl font-semibold hover:from-teal-500 hover:to-cyan-500 transition-all duration-200 shadow-soft text-sm"
+                    title="Guardar esta ronda y estimar una nueva historia"
+                  >
+                    📋 Nueva historia
+                  </button>
+                </div>
               )}
             </div>
 
@@ -406,34 +429,72 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-large p-8 max-w-lg w-full max-h-[80vh] overflow-y-auto animate-scale-in">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">📜 Historial de rondas</h2>
+              <div>
+                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">📜 Historial</h2>
+                <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">{history.length} {history.length === 1 ? 'ronda completada' : 'rondas completadas'}</p>
+              </div>
               <button onClick={() => setShowHistory(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-2xl font-bold transition-colors">✕</button>
             </div>
+
             {history.length === 0 ? (
-              <p className="text-gray-400 dark:text-gray-500 text-center py-8">No hay rondas completadas aún.</p>
+              <div className="text-center py-12">
+                <div className="text-4xl mb-3">🃏</div>
+                <p className="text-gray-400 dark:text-gray-500">No hay rondas completadas aún.</p>
+                <p className="text-gray-300 dark:text-gray-600 text-sm mt-1">Las rondas aparecen aquí cuando el Leader hace "Nueva historia" o "Nueva ronda".</p>
+              </div>
             ) : (
               <div className="space-y-4">
-                {[...history].reverse().map((round, i) => {
-                  const rVals = Object.values(round.votes).filter(v => v && !['?','☕'].includes(v)).map(Number).filter(v => !isNaN(v));
-                  const rAvg = rVals.length ? (rVals.reduce((a,b) => a+b,0) / rVals.length).toFixed(1) : '—';
+                {history.map((round, i) => {
+                  const rVals = Object.values(round.votes)
+                    .filter(v => v && !['?', '☕'].includes(v))
+                    .map(Number)
+                    .filter(v => !isNaN(v));
+                  const rAvg = rVals.length
+                    ? (rVals.reduce((a, b) => a + b, 0) / rVals.length).toFixed(1)
+                    : null;
+                  const roundNumber = history.length - i;
+
                   return (
-                    <div key={i} className="bg-gray-50 dark:bg-gray-700 rounded-2xl p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{round.story}</p>
-                        <span className="text-xs text-gray-400 dark:text-gray-500">{new Date(round.timestamp).toLocaleTimeString()}</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {round.participants.map(p => (
-                          <span key={p.id} className="text-xs bg-white dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200">
-                            {p.name}: <strong>{round.votes[p.id] || '—'}</strong>
+                    <div key={i} className="bg-gray-50 dark:bg-gray-700/60 rounded-2xl p-5 border border-gray-100 dark:border-gray-600">
+                      {/* Round header */}
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex items-start gap-2 flex-1 min-w-0">
+                          <span className="text-xs font-bold text-gray-400 dark:text-gray-500 mt-0.5 flex-shrink-0">
+                            #{roundNumber}
                           </span>
-                        ))}
-                        {rVals.length > 0 && (
-                          <span className="text-xs bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 rounded-lg px-2 py-1 text-teal-700 dark:text-teal-300 font-semibold">
-                            avg: {rAvg}
-                          </span>
+                          <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm leading-snug">
+                            {round.story}
+                          </p>
+                        </div>
+                        {/* Average badge — prominent */}
+                        {rAvg !== null ? (
+                          <div className="flex-shrink-0 bg-gradient-to-br from-teal-500 to-cyan-600 text-white rounded-xl px-3 py-1.5 text-center shadow-soft">
+                            <p className="text-lg font-bold leading-none">{rAvg}</p>
+                            <p className="text-xs opacity-80 leading-none mt-0.5">avg</p>
+                          </div>
+                        ) : (
+                          <div className="flex-shrink-0 bg-gray-200 dark:bg-gray-600 text-gray-500 dark:text-gray-400 rounded-xl px-3 py-1.5 text-center">
+                            <p className="text-lg font-bold leading-none">—</p>
+                            <p className="text-xs opacity-80 leading-none mt-0.5">avg</p>
+                          </div>
                         )}
                       </div>
+
+                      {/* Individual votes */}
+                      <div className="flex flex-wrap gap-2">
+                        {round.participants.map(p => (
+                          <span key={p.id} className="text-xs bg-white dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg px-2.5 py-1.5 text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
+                            <span className="text-gray-400 dark:text-gray-400">{p.name}</span>
+                            <span className="font-bold text-gray-800 dark:text-gray-100">
+                              {round.votes[p.id] || '—'}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+
+                      <p className="text-xs text-gray-300 dark:text-gray-500 mt-2">
+                        {new Date(round.timestamp).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}
+                      </p>
                     </div>
                   );
                 })}
