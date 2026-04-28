@@ -53,12 +53,11 @@ function Hub({ darkMode, toggleDarkMode }) {
           title="Alternar modo oscuro"
         >
           <img
-            src={darkMode ? '/logoInverted.png' : '/logo.png'}
+            src={darkMode ? '/1Scrum.png' : '/1Scrum.png'}
             alt="1Scrum logo"
             className="h-24 w-auto mx-auto drop-shadow-lg"
           />
         </button>
-        <h1 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">1Scrum</h1>
         <p className="text-white/70 text-lg">Tu kit ágil, gratis y sin registro</p>
         <p className="text-white/40 text-sm mt-1">
           {darkMode ? '🌙 Modo oscuro' : '☀️ Modo claro'} — click en el logo para cambiar
