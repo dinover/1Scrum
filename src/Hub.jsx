@@ -49,13 +49,16 @@ function Hub({ darkMode, toggleDarkMode }) {
       <div className="text-center mb-12 select-none">
         <button
           onClick={toggleDarkMode}
-          className="mb-6 transition-transform duration-300 hover:scale-105 active:scale-95"
+          className="mx-auto block -mb-1 transition-transform duration-300 hover:scale-105 active:scale-95"
           title="Alternar modo oscuro"
         >
           <img
             src={darkMode ? '/1Scrum.png' : '/1Scrum.png'}
             alt="1Scrum logo"
-            className="h-24 w-auto mx-auto drop-shadow-lg"
+            className={`h-80 md:h-65 lg:h-65 w-auto mx-auto block drop-shadow-lg transition duration-300 ${
+              darkMode ? 'drop-shadow-[0_0_18px_rgba(255,255,255,0.35)]' : ''
+            }`}
+            style={{ maxWidth: '450px' }}
           />
         </button>
         <p className="text-white/70 text-lg">Tu kit ágil, gratis y sin registro</p>
