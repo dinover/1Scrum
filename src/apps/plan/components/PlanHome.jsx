@@ -37,13 +37,18 @@ function PlanHome({ userName, onCreateSession, onJoinSession, socket, darkMode, 
         </button>
 
         <div className="text-center mb-10 select-none">
-          <div className="text-6xl mb-4">🃏</div>
-          <div className="w-20 h-1 bg-gradient-to-r from-teal-600 to-cyan-600 mx-auto rounded-full mb-4" />
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-1">1Plan</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm">Planning Poker para tu equipo</p>
-          <p className="text-lg font-medium text-gray-700 dark:text-gray-200 mt-4">
-            Hola <span className="font-semibold text-teal-600 dark:text-teal-400">{userName}</span>!
+          <div className="mb-6 flex flex-col items-center">
+            <img 
+            src={darkMode ? '/1Plan.png' : '/1Plan.png'}
+            alt="1Plan logo" 
+            className="w-48 h-48" 
+            />
+            <div className="w-20 h-1 bg-gradient-to-r from-teal-600 to-cyan-600 mx-auto rounded-full mt-3" />
+          </div>
+          <p className="text-xl font-medium text-gray-700 dark:text-gray-200 select-none">
+            Hola <span className="font-semibold text-lg text-teal-600 dark:text-teal-400">{userName}</span>!
           </p>
+          <p className="text-gray-500 dark:text-gray-400 mt-1 select-none text-sm">¿Qué haremos hoy?</p>
         </div>
 
         <div className="space-y-3">
