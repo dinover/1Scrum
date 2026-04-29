@@ -204,90 +204,106 @@ function RetroRoom({ socket, userName, roomId, retroName, isLeader: initialIsLea
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
-      {/* Header */}
-      <header className="bg-white/95 dark:bg-gray-800/95 shadow-soft border-b dark:border-gray-700 sticky top-0 z-40 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-start gap-4">
-              <button onClick={handleLogoClick} title="Alternar modo oscuro" className="transition-transform duration-300 hover:scale-105">
-                <img src={darkMode ? '/logoInverted.png' : '/logo.png'} alt="1Retro" className={`h-14 w-auto select-none ${logoRotating ? 'animate-spin-once' : ''}`} />
+
+      {/* ── Unified header ── */}
+      <header className="bg-white/95 dark:bg-gray-800/95 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-40 backdrop-blur-sm shadow-soft">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+          {/* Row 1 — logo · session info · primary actions */}
+          <div className="flex items-center justify-between gap-4 py-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button onClick={handleLogoClick} title="Alternar modo oscuro"
+                className="flex-shrink-0 transition-transform duration-300 hover:scale-105 active:scale-95">
+                <img src="/logo.png" alt="1Retro"
+                  className={`h-9 w-auto select-none logo-glow ${logoRotating ? 'animate-spin-once' : ''}`} />
               </button>
-              <div className="flex flex-col">
-                <div className="flex items-center gap-3 mb-1">
-                  {isLeader && <span className="px-3 py-1 bg-gradient-to-r from-violet-700 to-violet-600 text-white rounded-full text-xs font-semibold shadow-soft">👑 Leader</span>}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {actualRetroName && (
+                    <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">{actualRetroName}</span>
+                  )}
+                  {isLeader && (
+                    <span className="flex-shrink-0 px-2 py-0.5 bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300 rounded-full text-xs font-semibold">
+                      👑 Leader
+                    </span>
+                  )}
                 </div>
-                <div className="flex items-center gap-3 flex-wrap">
-                  {actualRetroName && <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">{actualRetroName}</span>}
-                  {actualRetroName && <span className="text-gray-300 dark:text-gray-600">•</span>}
-                  <span className="text-sm text-gray-600 dark:text-gray-300">
-                    Código: <span className="font-mono font-bold text-violet-700 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/30 px-2 py-0.5 rounded">{roomId}</span>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="text-xs text-gray-400 dark:text-gray-500">Sala</span>
+                  <span className="font-mono text-xs font-bold text-violet-700 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/30 px-1.5 py-0.5 rounded">
+                    {roomId}
                   </span>
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <button onClick={copyShareLink} className="px-4 py-2 bg-gradient-to-r from-violet-700 to-violet-600 text-white rounded-2xl hover:from-violet-600 hover:to-violet-500 transition-all duration-200 text-sm font-semibold shadow-soft hover:shadow-medium">
-                📋 Compartir
+
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button onClick={copyShareLink}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-xs font-semibold transition-colors duration-200 shadow-soft">
+                📋 <span className="hidden sm:inline">Compartir</span>
               </button>
-              <div className="px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-2xl text-center min-w-[80px]">
-                <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Participantes</p>
-                <p className="text-xl font-bold text-gray-800 dark:text-gray-100">{participants.length}</p>
-              </div>
+              <span className="flex items-center gap-1 px-3 py-1.5 bg-gray-100 dark:bg-gray-700 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300">
+                👥 {participants.length}
+              </span>
               {isLeader
-                ? <button onClick={() => setShowEndConfirm(true)} className="px-5 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-200 font-semibold shadow-soft">Terminar</button>
-                : <button onClick={onLeave} className="px-5 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-2xl hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 font-semibold">Salir</button>
+                ? <button onClick={() => setShowEndConfirm(true)}
+                    className="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-semibold transition-colors duration-200 shadow-soft">
+                    Terminar
+                  </button>
+                : <button onClick={onLeave}
+                    className="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition-colors duration-200">
+                    Salir
+                  </button>
               }
             </div>
           </div>
 
-          {participants.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
+          {/* Row 2 — participants · toolbar */}
+          <div className="flex items-center justify-between gap-3 py-2 border-t border-gray-100 dark:border-gray-700/60 flex-wrap">
+            <div className="flex flex-wrap gap-1.5">
               {participants.map(p => (
-                <span key={p.id} className={`px-4 py-1.5 rounded-full text-sm font-medium shadow-soft ${p.isLeader ? 'bg-gradient-to-r from-violet-100 to-purple-100 dark:from-violet-900/50 dark:to-purple-900/50 text-violet-800 dark:text-violet-300 border border-violet-200 dark:border-violet-700' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600'}`}>
-                  {p.name} {p.isLeader && '👑'}
+                <span key={p.id}
+                  className={`px-3 py-1 rounded-full text-xs font-medium ${
+                    p.isLeader
+                      ? 'bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-700'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600'
+                  }`}>
+                  {p.name}{p.isLeader && ' 👑'}
                 </span>
               ))}
+              {participants.length === 0 && (
+                <span className="text-xs text-gray-400 dark:text-gray-500 italic">Conectando...</span>
+              )}
             </div>
-          )}
+
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {isLeader ? (
+                <>
+                  <TimerControl socket={socket} roomId={roomId} timer={timer} isLeader={isLeader} compact />
+                  <button onClick={handleAddColumn}
+                    className="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-violet-50 dark:hover:bg-violet-900/30 text-gray-700 dark:text-gray-200 hover:text-violet-700 dark:hover:text-violet-300 border border-gray-200 dark:border-gray-600 hover:border-violet-300 dark:hover:border-violet-700 rounded-xl text-xs font-semibold transition-all duration-200">
+                    + Columna
+                  </button>
+                  <YouTubeControl socket={socket} roomId={roomId} url={youtubeUrl} isLeader={isLeader} compact />
+                </>
+              ) : (
+                <>
+                  {timer.active && (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-xl">
+                      <span className="text-sm">⏱️</span>
+                      <span className="text-sm font-bold text-orange-600 dark:text-orange-400 font-mono">
+                        {formatTime(timer.remaining)}
+                      </span>
+                    </div>
+                  )}
+                  {youtubeUrl && <YouTubeControl socket={socket} roomId={roomId} url={youtubeUrl} isLeader={false} compact />}
+                </>
+              )}
+            </div>
+          </div>
+
         </div>
       </header>
-
-      {/* Leader controls */}
-      {isLeader && (
-        <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-b dark:border-gray-700 shadow-soft py-4">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-wrap gap-3 items-center">
-              <TimerControl socket={socket} roomId={roomId} timer={timer} isLeader={isLeader} />
-              <button onClick={handleAddColumn} className="px-5 py-2.5 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-2xl hover:from-green-600 hover:to-green-700 transition-all duration-200 font-semibold shadow-soft hover:shadow-medium transform hover:-translate-y-0.5">
-                + Agregar Columna
-              </button>
-              <YouTubeControl socket={socket} roomId={roomId} url={youtubeUrl} isLeader={isLeader} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Member controls */}
-      {!isLeader && (timer.active || youtubeUrl) && (
-        <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-b dark:border-gray-700 shadow-soft py-4">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-wrap gap-3 items-center justify-center">
-              {timer.active && (
-                <div className="px-4 py-2 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/30 dark:to-orange-900/30 rounded-2xl border border-yellow-200 dark:border-yellow-800 shadow-soft">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">⏱️</span>
-                    <div>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 font-medium uppercase tracking-wide leading-none">Tiempo</p>
-                      <p className="text-lg font-bold bg-gradient-to-r from-orange-600 to-red-600 dark:from-orange-400 dark:to-red-400 bg-clip-text text-transparent leading-none">{formatTime(timer.remaining)}</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {youtubeUrl && <YouTubeControl socket={socket} roomId={roomId} url={youtubeUrl} isLeader={false} />}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Columns */}
       <main className="max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-x-auto">

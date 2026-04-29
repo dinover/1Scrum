@@ -54,7 +54,7 @@ function RetroHome({ userName, onCreateRetro, onJoinRetro, socket, darkMode, onG
             <img
               src={darkMode ? '/logoInverted.png' : '/logo.png'}
               alt="1Retro logo"
-              className="h-40 w-auto select-none pointer-events-none"
+              className="h-40 w-auto select-none pointer-events-none logo-glow"
             />
             <div className="w-20 h-1 bg-gradient-to-r from-violet-700 to-violet-600 mx-auto rounded-full mt-3" />
           </div>
