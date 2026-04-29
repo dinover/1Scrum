@@ -115,61 +115,77 @@ function YouTubeControl({ socket, roomId, url, isLeader }) {
     } catch(e) { try { playerRef.current.playVideo(); setIsPlaying(true); if (isLeader) socket.emit('youtube-play', { roomId }); } catch(err) {} }
   };
 
-  const configBtn = (
-    <button onClick={() => setShowInput(true)} className="px-5 py-2.5 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-2xl hover:from-purple-600 hover:to-purple-700 transition-all duration-200 font-semibold shadow-soft whitespace-nowrap">
-      🎵 {youtubeId ? 'Nueva Canción' : 'Agregar Video'}
-    </button>
-  );
+  // ── Shared sub-components ──────────────────────────────────────────────────
 
   const inputPanel = (
-    <div className="flex items-center gap-2 bg-white dark:bg-gray-800 rounded-2xl px-4 py-2 shadow-soft border border-gray-200 dark:border-gray-700">
+    <div className="flex items-center gap-2 bg-white dark:bg-gray-800 rounded-xl px-3 py-1.5 shadow-soft border border-gray-200 dark:border-gray-700">
       <input type="text" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)} placeholder="URL de YouTube"
-        className="px-4 py-2 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-purple-500 w-64 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 transition-all duration-200"
+        className="px-2 py-1 text-xs border border-gray-200 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-purple-500 w-48 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 transition-all duration-200"
         autoFocus />
-      <button onClick={handleSetUrl} className="px-4 py-2 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl hover:from-purple-600 hover:to-purple-700 transition-all duration-200 font-semibold text-sm">OK</button>
-      <button onClick={() => { setShowInput(false); setYoutubeUrl(url || ''); }} className="px-3 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-semibold">✕</button>
+      <button onClick={handleSetUrl} className="px-2 py-1 bg-purple-500 hover:bg-purple-600 text-white rounded-lg text-xs font-semibold transition-colors">OK</button>
+      <button onClick={() => { setShowInput(false); setYoutubeUrl(url || ''); }} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xs font-bold transition-colors">✕</button>
     </div>
   );
 
-  const volumeControls = (compact = false) => (
+  const volumeSlider = (isSmall = false) => (
     <>
-      <button onClick={togglePlay} className={`${compact ? 'px-2 py-1.5 text-xs' : 'px-4 py-2 text-sm'} bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl hover:from-purple-600 hover:to-purple-700 transition-all duration-200 font-semibold shadow-soft`}>
-        {isPlaying ? (compact ? '⏸️' : '⏸️ Pausar') : (compact ? '▶️' : '▶️ Reproducir')}
+      <button onClick={togglePlay}
+        className={`${isSmall ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm'} bg-purple-500 hover:bg-purple-600 text-white rounded-lg font-semibold transition-colors`}>
+        {isPlaying ? '⏸️' : '▶️'}
       </button>
-      <button onClick={() => setIsMuted(!isMuted)} className={`${compact ? 'px-2 py-1.5' : 'px-3 py-2'} bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 shadow-soft`}>
+      <button onClick={() => setIsMuted(!isMuted)}
+        className={`${isSmall ? 'px-1.5 py-1' : 'px-2 py-1.5'} bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors text-xs`}>
         {isMuted ? '🔇' : '🔊'}
       </button>
-      <input type="range" min="0" max="100" step="5" value={isMuted ? 0 : volume * 100} onChange={(e) => { const v = parseFloat(e.target.value) / 100; setVolume(v); setIsMuted(v === 0); }} className={`${compact ? 'w-16' : 'w-24'} accent-purple-600`} />
-      <span className="text-xs text-gray-700 dark:text-gray-300 w-8 font-bold">{Math.round(volume * 100)}%</span>
+      <input type="range" min="0" max="100" step="5"
+        value={isMuted ? 0 : volume * 100}
+        onChange={(e) => { const v = parseFloat(e.target.value) / 100; setVolume(v); setIsMuted(v === 0); }}
+        className={`${isSmall ? 'w-14' : 'w-20'} accent-purple-600`} />
     </>
   );
 
+  // ── Render logic ───────────────────────────────────────────────────────────
+
   let content = null;
-  if (isLeader && !youtubeId && !showInput) content = <div className="flex items-center gap-2">{configBtn}</div>;
-  else if (isLeader && !youtubeId && showInput) content = inputPanel;
-  else if (isLeader && youtubeId && !showInput) content = (
-    <div className="flex items-center gap-2">
-      {configBtn}
-      <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/30 dark:to-pink-900/30 px-3 py-2 rounded-2xl border border-purple-200 dark:border-purple-800 shadow-soft flex items-center gap-2">
-        <span className="text-xs font-bold text-purple-700 dark:text-purple-300">🎵</span>
-        <span className="text-xs text-gray-800 dark:text-gray-200 truncate font-medium max-w-[150px]">{videoTitle || 'Cargando...'}</span>
-        {volumeControls(true)}
+
+  if (showInput) {
+    // URL input panel — same regardless of compact
+    content = inputPanel;
+  } else if (isLeader && !youtubeId) {
+    // No video yet — show "Agregar" button
+    content = (
+      <button onClick={() => setShowInput(true)}
+        className="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-purple-50 dark:hover:bg-purple-900/30 text-gray-700 dark:text-gray-200 hover:text-purple-700 dark:hover:text-purple-300 border border-gray-200 dark:border-gray-600 hover:border-purple-300 dark:hover:border-purple-700 rounded-xl text-xs font-semibold transition-all duration-200">
+        🎵 Música
+      </button>
+    );
+  } else if (isLeader && youtubeId) {
+    // Leader with video — compact pill with controls
+    content = (
+      <div className="flex items-center gap-1.5 px-2 py-1 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-800 rounded-xl">
+        <span className="text-xs font-semibold text-purple-700 dark:text-purple-300 max-w-[100px] truncate hidden sm:block">
+          🎵 {videoTitle || '...'}
+        </span>
+        <span className="text-xs text-purple-700 dark:text-purple-300 sm:hidden">🎵</span>
+        {volumeSlider(true)}
+        <button onClick={() => setShowInput(true)}
+          className="px-1.5 py-1 text-purple-400 hover:text-purple-600 dark:hover:text-purple-300 text-xs transition-colors" title="Cambiar canción">
+          ✎
+        </button>
       </div>
-    </div>
-  );
-  else if (isLeader && showInput) content = inputPanel;
-  else if (youtubeId) content = (
-    <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/30 dark:to-pink-900/30 p-4 rounded-2xl border border-purple-200 dark:border-purple-800 shadow-soft">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2 flex-1">
-          <span className="text-sm font-bold text-purple-700 dark:text-purple-300">🎵</span>
-          <span className="text-sm text-gray-800 dark:text-gray-200 truncate font-medium">{videoTitle || 'Cargando...'}</span>
-        </div>
-        <a href={`https://www.youtube.com/watch?v=${youtubeId}`} target="_blank" rel="noopener noreferrer" className="text-xs text-purple-600 hover:text-purple-700 font-semibold ml-2 underline">Ver en YouTube</a>
+    );
+  } else if (youtubeId) {
+    // Member with video — compact pill
+    content = (
+      <div className="flex items-center gap-1.5 px-2 py-1 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-800 rounded-xl">
+        <span className="text-xs text-purple-700 dark:text-purple-300 hidden sm:block max-w-[80px] truncate">
+          🎵 {videoTitle || '...'}
+        </span>
+        <span className="text-xs text-purple-700 dark:text-purple-300 sm:hidden">🎵</span>
+        {volumeSlider(true)}
       </div>
-      <div className="flex items-center gap-2">{volumeControls(false)}</div>
-    </div>
-  );
+    );
+  }
 
   return (
     <>

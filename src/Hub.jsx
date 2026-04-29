@@ -6,7 +6,7 @@ const APPS = [
     path: '/retro',
     name: '1Retro',
     tagline: 'Retrospectivas ágiles',
-    description: 'Organizá notas en columnas colaborativas con votación en tiempo real. Exportá el resultado como HTML.',
+    description: 'Organizá notas en columnas colaborativas con votación en tiempo real.',
     emoji: '🔄',
     badge: 'from-violet-600 to-purple-600',
     cardLight: 'bg-violet-50 border-violet-200 hover:border-violet-400 hover:bg-violet-100',
@@ -49,7 +49,7 @@ function Hub({ darkMode, toggleDarkMode }) {
       <div className="text-center mb-12 select-none">
         <button
           onClick={toggleDarkMode}
-          className="mx-auto block -mb-1 transition-transform duration-300 hover:scale-105 active:scale-95"
+          className="transition-transform duration-300 hover:scale-105 active:scale-95"
           title="Alternar modo oscuro"
         >
           <img

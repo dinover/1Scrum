@@ -37,16 +37,17 @@ function PlanHome({ userName, onCreateSession, onJoinSession, socket, darkMode, 
         </button>
 
         <div className="text-center mb-10 select-none">
-          <div className="mb-6 flex flex-col items-center">
-            <img 
-            src={darkMode ? '/1Plan.png' : '/1Plan.png'}
-            alt="1Plan logo" 
-            className="w-48 h-48" 
+        <div className="mb-6 flex flex-col items-center">
+          <img
+            src={darkMode ? '/1PlanInverted.png' : '/1Plan.png'}
+            alt="1Plan logo"
+            className="select-none pointer-events-none logo-glow-teal"
+            style={{ width: '40%' }}
             />
             <div className="w-20 h-1 bg-gradient-to-r from-teal-600 to-cyan-600 mx-auto rounded-full mt-3" />
-          </div>
+            </div>
           <p className="text-xl font-medium text-gray-700 dark:text-gray-200 select-none">
-            Hola <span className="font-semibold text-lg text-teal-600 dark:text-teal-400">{userName}</span>!
+            Hola <span className="font-semibold text-teal-600 dark:text-teal-400">{userName}</span>!
           </p>
           <p className="text-gray-500 dark:text-gray-400 mt-1 select-none text-sm">¿Qué haremos hoy?</p>
         </div>

@@ -177,66 +177,114 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
 
-      {/* Header */}
-      <header className="bg-white/95 dark:bg-gray-800/95 shadow-soft border-b dark:border-gray-700 sticky top-0 z-40 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center gap-4">
-              <button onClick={handleLogoClick} title="Alternar modo oscuro" className="transition-transform hover:scale-105">
-                <div className={`text-4xl select-none ${logoRotating ? 'animate-spin-once' : ''}`}>🃏</div>
+      {/* ── Unified header ── */}
+      <header className="bg-white/95 dark:bg-gray-800/95 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-40 backdrop-blur-sm shadow-soft">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+          {/* Row 1 — logo · session info · primary actions */}
+          <div className="flex items-center justify-between gap-4 py-3">
+
+            {/* Left: logo + session info */}
+            <div className="flex items-center gap-3 min-w-0">
+              <button onClick={handleLogoClick} title="Alternar modo oscuro"
+                className="flex-shrink-0 transition-transform duration-300 hover:scale-105 active:scale-95 select-none">
+                <img src={ darkMode ? "/1PlanInverted.png" : '/1Plan.png'} alt="1Plan"
+                  className={`h-9 w-auto logo-glow-teal ${logoRotating ? 'animate-spin-once' : ''}`} />
               </button>
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-lg font-bold text-gray-800 dark:text-gray-100">1Plan</span>
-                  {isLeader && <span className="px-2 py-0.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-full text-xs font-semibold">👑 Leader</span>}
-                </div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  {actualSessionName && <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">{actualSessionName}</span>}
-                  {actualSessionName && <span className="text-gray-300 dark:text-gray-600">•</span>}
-                  <span className="text-sm text-gray-600 dark:text-gray-300">
-                    Código: <span className="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30 px-2 py-0.5 rounded">{sessionId}</span>
+                  {actualSessionName && (
+                    <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">{actualSessionName}</span>
+                  )}
+                  {isLeader && (
+                    <span className="flex-shrink-0 px-2 py-0.5 bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 rounded-full text-xs font-semibold">
+                      👑 Leader
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="text-xs text-gray-400 dark:text-gray-500">Sesión</span>
+                  <span className="font-mono text-xs font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30 px-1.5 py-0.5 rounded">
+                    {sessionId}
                   </span>
-                  <span className="text-xs text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded">
+                  <span className="text-xs text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">
                     {DECK_LABELS[deckType] || deckType}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <button onClick={copyShareLink} className="px-4 py-2 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-2xl text-sm font-semibold shadow-soft hover:shadow-medium transition-all duration-200">
-                📋 Compartir
+            {/* Right: share · history · participants count · leave */}
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button onClick={copyShareLink}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-semibold transition-colors duration-200 shadow-soft">
+                📋 <span className="hidden sm:inline">Compartir</span>
               </button>
-              <button onClick={() => setShowHistory(true)} className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-2xl text-sm font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200">
-                📜 Historial
+              <button onClick={() => setShowHistory(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition-colors duration-200">
+                📜 <span className="hidden sm:inline">Historial</span>
+                {history.length > 0 && (
+                  <span className="bg-teal-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">
+                    {history.length}
+                  </span>
+                )}
               </button>
-              <div className="px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-2xl text-center min-w-[72px]">
-                <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Jugadores</p>
-                <p className="text-xl font-bold text-gray-800 dark:text-gray-100">{participants.length}</p>
-              </div>
-              <button onClick={() => setShowLeaveConfirm(true)} className="px-5 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-2xl font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200">
+              <span className="flex items-center gap-1 px-3 py-1.5 bg-gray-100 dark:bg-gray-700 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300">
+                👥 {participants.length}
+              </span>
+              <button onClick={() => setShowLeaveConfirm(true)}
+                className="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition-colors duration-200">
                 Salir
               </button>
             </div>
           </div>
 
-          {/* Participants row */}
-          {participants.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
+          {/* Row 2 — participants · toolbar (deck selector for leader) */}
+          <div className="flex items-center justify-between gap-3 py-2 border-t border-gray-100 dark:border-gray-700/60 flex-wrap">
+
+            {/* Participants with vote status dots */}
+            <div className="flex flex-wrap gap-1.5">
               {participants.map(p => (
-                <span key={p.id} className={`px-4 py-1.5 rounded-full text-sm font-medium shadow-soft flex items-center gap-2 ${
-                  p.isLeader
-                    ? 'bg-gradient-to-r from-teal-100 to-cyan-100 dark:from-teal-900/50 dark:to-cyan-900/50 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-700'
-                    : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600'
-                }`}>
-                  {p.name}
-                  {p.isLeader && ' 👑'}
-                  {!revealed && p.hasVoted && <span className="w-2 h-2 rounded-full bg-green-500 inline-block" title="Votó" />}
-                  {!revealed && !p.hasVoted && <span className="w-2 h-2 rounded-full bg-gray-300 dark:bg-gray-600 inline-block" title="Sin votar" />}
+                <span key={p.id}
+                  className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 ${
+                    p.isLeader
+                      ? 'bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-700'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600'
+                  }`}>
+                  {p.name}{p.isLeader && ' 👑'}
+                  {!revealed && (
+                    <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${p.hasVoted ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-500'}`}
+                      title={p.hasVoted ? 'Votó' : 'Sin votar'} />
+                  )}
                 </span>
               ))}
+              {participants.length === 0 && (
+                <span className="text-xs text-gray-400 dark:text-gray-500 italic">Conectando...</span>
+              )}
             </div>
-          )}
+
+            {/* Toolbar: deck selector (leader only) */}
+            {isLeader && (
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <span className="text-xs text-gray-400 dark:text-gray-500 mr-1">Mazo:</span>
+                {[
+                  { id: 'fibonacci', label: '🔢 Fib' },
+                  { id: 'tshirt',    label: '👕 T-Shirt' },
+                  { id: 'powers',    label: '⚡ 2ⁿ' },
+                ].map(opt => (
+                  <button key={opt.id} onClick={() => handleChangeDeck(opt.id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-200 border ${
+                      deckType === opt.id
+                        ? 'bg-teal-50 dark:bg-teal-900/30 border-teal-400 text-teal-700 dark:text-teal-300'
+                        : 'bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-teal-300 dark:hover:border-teal-700'
+                    }`}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
         </div>
       </header>
 
@@ -397,31 +445,6 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
           </div>
         )}
 
-        {/* Leader deck selector */}
-        {isLeader && (
-          <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-medium p-6 border border-gray-100 dark:border-gray-700">
-            <h2 className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-4">Tipo de mazo</h2>
-            <div className="flex gap-3 flex-wrap">
-              {[
-                { id: 'fibonacci', label: '🔢 Fibonacci' },
-                { id: 'tshirt', label: '👕 T-Shirt' },
-                { id: 'powers', label: '⚡ Potencias' },
-              ].map(opt => (
-                <button
-                  key={opt.id}
-                  onClick={() => handleChangeDeck(opt.id)}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 border-2 ${
-                    deckType === opt.id
-                      ? 'bg-teal-50 dark:bg-teal-900/30 border-teal-500 text-teal-700 dark:text-teal-300'
-                      : 'bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-teal-300 dark:hover:border-teal-700'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </main>
 
       {/* History modal */}
