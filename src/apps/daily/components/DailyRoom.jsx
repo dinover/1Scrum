@@ -21,6 +21,7 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
   const [allReady, setAllReady] = useState(false);
   const [currentStatusIndex, setCurrentStatusIndex] = useState(-1);
   const [currentStatusUserId, setCurrentStatusUserId] = useState(null);
+  const [leaderParticipates, setLeaderParticipates] = useState(true);
   const [userTimerRunning, setUserTimerRunning] = useState(false);
   const [myItemsText, setMyItemsText] = useState('');
   const [amIReady, setAmIReady] = useState(false);
@@ -34,7 +35,8 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
 
   // Computed
   const numParticipants = participants.length;
-  const previewSlotSec = numParticipants > 0 ? Math.ceil((duration * 60) / (numParticipants + 1)) : Math.ceil((duration * 60) / 2);
+  const previewNumStatus = leaderParticipates ? numParticipants : Math.max(1, numParticipants - 1);
+  const previewSlotSec = numParticipants > 0 ? Math.ceil((duration * 60) / (previewNumStatus + 1)) : Math.ceil((duration * 60) / 2);
   const timerPct = slotSeconds > 0 ? (timerRemaining / slotSeconds) * 100 : 100;
   const timerColor = timerPct > 50 ? 'text-green-600 dark:text-green-400' : timerPct > 25 ? 'text-amber-500 dark:text-amber-400' : 'text-red-600 dark:text-red-400';
   const barColor = timerPct > 50 ? 'bg-green-500' : timerPct > 25 ? 'bg-amber-500' : 'bg-red-500';
@@ -54,6 +56,7 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
       setParticipants(state.participants || []);
       setPhase(state.phase || 'lobby');
       setDuration(state.duration || 15);
+      setLeaderParticipates(state.leaderParticipates ?? true);
       setSlotSeconds(state.slotSeconds || 0);
       setTimerRemaining(state.timer?.remaining ?? 0);
       setTimerActive(state.timer?.active ?? false);
@@ -68,6 +71,7 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
 
     socket.on('participants-updated', (list) => setParticipants(list));
     socket.on('duration-updated', (d) => setDuration(d));
+    socket.on('leader-participates-updated', (v) => setLeaderParticipates(v));
 
     socket.on('prep-started', ({ slotSeconds: ss, remaining }) => {
       setPhase('prep');
@@ -156,7 +160,7 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
     socket.on('session-error', ({ message }) => setError(message));
 
     return () => {
-      ['session-state', 'participants-updated', 'duration-updated', 'prep-started',
+      ['session-state', 'participants-updated', 'duration-updated', 'leader-participates-updated', 'prep-started',
         'timer-tick', 'timer-paused', 'timer-modified', 'timer-reset', 'prep-timer-finished',
         'user-ready-update', 'all-ready', 'status-phase-started', 'user-timer-started',
         'status-timer-finished', 'next-user-ready', 'daily-ended', 'daily-ended-notification',
@@ -170,6 +174,11 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
   }, [showModifyTimer]);
 
   // — Leader actions —
+  const handleSetLeaderParticipates = (val) => {
+    setLeaderParticipates(val);
+    socket.emit('set-leader-participates', { sessionId, participates: val });
+  };
+
   const handleSetDuration = (val) => {
     const d = Math.max(1, Math.min(120, parseInt(val) || 15));
     setDuration(d);
@@ -315,16 +324,28 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
               <span>1 min</span><span>60 min</span>
             </div>
 
-            <div className="bg-amber-50 dark:bg-amber-900/20 rounded-2xl p-4 mb-6 text-sm text-amber-800 dark:text-amber-300">
+            <div className="bg-amber-50 dark:bg-amber-900/20 rounded-2xl p-4 mb-4 text-sm text-amber-800 dark:text-amber-300">
               <p className="font-semibold mb-1">Distribución estimada</p>
               <p>📋 Prep: <span className="font-mono font-bold">{formatTime(previewSlotSec)}</span></p>
               <p>🎤 Por persona: <span className="font-mono font-bold">{formatTime(previewSlotSec)}</span></p>
               {numParticipants > 0 && (
                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                  ({numParticipants} participante{numParticipants !== 1 ? 's' : ''} = {numParticipants + 1} slots)
+                  ({previewNumStatus} en status + 1 prep = {previewNumStatus + 1} slots)
                 </p>
               )}
             </div>
+
+            <label className="flex items-center gap-3 cursor-pointer mb-6 px-1 select-none">
+              <input
+                type="checkbox"
+                checked={leaderParticipates}
+                onChange={(e) => handleSetLeaderParticipates(e.target.checked)}
+                className="w-4 h-4 accent-amber-500 flex-shrink-0"
+              />
+              <span className="text-sm text-gray-600 dark:text-gray-300">
+                Incluir mi Status en la ronda
+              </span>
+            </label>
 
             <button
               onClick={handleStartPrep}
@@ -364,30 +385,38 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
       </div>
 
       <div className="grid md:grid-cols-2 gap-5">
-        {/* Member: text area + ready button */}
-        <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-soft p-6 flex flex-col">
-          <h3 className="font-semibold text-gray-700 dark:text-gray-200 mb-3">
-            ✍️ Mis puntos del daily
-          </h3>
-          <textarea
-            value={myItemsText}
-            onChange={(e) => setMyItemsText(e.target.value)}
-            disabled={amIReady}
-            placeholder={'¿Qué hice ayer?\n¿Qué haré hoy?\n¿Tengo algún impedimento?'}
-            className="flex-1 min-h-[140px] resize-none w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-2xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 dark:placeholder-gray-500 text-sm leading-relaxed disabled:opacity-60 transition-all"
-          />
-          <button
-            onClick={handleReady}
-            disabled={amIReady}
-            className={`mt-4 w-full py-3 rounded-2xl font-bold text-lg transition-all shadow-medium ${
-              amIReady
-                ? 'bg-green-500 text-white cursor-default'
-                : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-400 hover:to-orange-400 hover:-translate-y-0.5 hover:shadow-large'
-            }`}
-          >
-            {amIReady ? `✅ Listo! (✋ #${myReadyIndex + 1})` : '✋ Estoy Listo'}
-          </button>
-        </div>
+        {/* Textarea + ready button (hidden for leader when not participating) */}
+        {(!isLeader || leaderParticipates) ? (
+          <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-soft p-6 flex flex-col">
+            <h3 className="font-semibold text-gray-700 dark:text-gray-200 mb-3">
+              ✍️ Mis puntos del daily
+            </h3>
+            <textarea
+              value={myItemsText}
+              onChange={(e) => setMyItemsText(e.target.value)}
+              disabled={amIReady}
+              placeholder={'¿Qué hice ayer?\n¿Qué haré hoy?\n¿Tengo algún impedimento?'}
+              className="flex-1 min-h-[140px] resize-none w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-2xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 dark:placeholder-gray-500 text-sm leading-relaxed disabled:opacity-60 transition-all"
+            />
+            <button
+              onClick={handleReady}
+              disabled={amIReady}
+              className={`mt-4 w-full py-3 rounded-2xl font-bold text-lg transition-all shadow-medium ${
+                amIReady
+                  ? 'bg-green-500 text-white cursor-default'
+                  : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-400 hover:to-orange-400 hover:-translate-y-0.5 hover:shadow-large'
+              }`}
+            >
+              {amIReady ? `✅ Listo! (✋ #${myReadyIndex + 1})` : '✋ Estoy Listo'}
+            </button>
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-soft p-6 flex flex-col items-center justify-center text-center">
+            <div className="text-4xl mb-3">🎛️</div>
+            <p className="font-semibold text-gray-600 dark:text-gray-300 mb-1">Controlando el Daily</p>
+            <p className="text-sm text-gray-400 dark:text-gray-500">No participás en el Status</p>
+          </div>
+        )}
 
         {/* Ready order + start status (visible to all, actions only leader) */}
         <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-soft p-6 flex flex-col">

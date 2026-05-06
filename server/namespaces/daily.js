@@ -102,6 +102,7 @@ function getSessionSnapshot(session, isLeader) {
     id: session.id,
     name: session.name,
     duration: session.duration,
+    leaderParticipates: session.leaderParticipates,
     phase: session.phase,
     slotSeconds: session.slotSeconds,
     participants: session.participants,
@@ -159,6 +160,7 @@ export function registerDailyNamespace(io) {
           leaderName: userName,
           participants: [],
           duration: 15,
+          leaderParticipates: true,
           phase: 'lobby',
           slotSeconds: 0,
           readyOrder: [],
@@ -202,6 +204,14 @@ export function registerDailyNamespace(io) {
       daily.to(sessionId).emit('participants-updated', session.participants);
     });
 
+    socket.on('set-leader-participates', ({ sessionId, participates }) => {
+      const session = sessions.get(sessionId);
+      if (session && session.leaderId === socket.id && session.phase === 'lobby') {
+        session.leaderParticipates = !!participates;
+        daily.to(sessionId).emit('leader-participates-updated', session.leaderParticipates);
+      }
+    });
+
     socket.on('set-daily-duration', ({ sessionId, duration }) => {
       const session = sessions.get(sessionId);
       if (session && session.leaderId === socket.id && session.phase === 'lobby') {
@@ -214,7 +224,10 @@ export function registerDailyNamespace(io) {
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id || session.phase !== 'lobby') return;
 
-      const slotSec = computeSlotSeconds(session.duration, session.participants.length);
+      const numStatus = session.leaderParticipates
+        ? session.participants.length
+        : Math.max(1, session.participants.length - 1);
+      const slotSec = computeSlotSeconds(session.duration, numStatus);
       session.slotSeconds = slotSec;
       session.phase = 'prep';
       session.timer.remaining = slotSec;
@@ -285,12 +298,17 @@ export function registerDailyNamespace(io) {
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id || session.phase !== 'prep') return;
 
-      // Add unready participants at the end in join order
+      // If leader is excluded, remove them from readyOrder if they clicked ready
+      if (!session.leaderParticipates) {
+        session.readyOrder = session.readyOrder.filter(r => r.id !== session.leaderId);
+      }
+
+      // Add unready participants at the end in join order (respecting leader exclusion)
       const readyIds = new Set(session.readyOrder.map(r => r.id));
       session.participants.forEach(p => {
-        if (!readyIds.has(p.id)) {
-          session.readyOrder.push({ id: p.id, name: p.name, items: p.items || [] });
-        }
+        if (readyIds.has(p.id)) return;
+        if (!session.leaderParticipates && p.id === session.leaderId) return;
+        session.readyOrder.push({ id: p.id, name: p.name, items: p.items || [] });
       });
 
       clearSessionTimer(session);
