@@ -1,0 +1,150 @@
+import { useState } from 'react';
+
+function DailyHome({ userName, onCreateSession, onJoinSession, darkMode, toggleDarkMode, onGoHub }) {
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showJoinModal, setShowJoinModal] = useState(false);
+  const [sessionName, setSessionName] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const [joinError, setJoinError] = useState('');
+
+  const handleCreateSubmit = (e) => {
+    e.preventDefault();
+    const name = sessionName.trim() || 'Daily Standup';
+    onCreateSession(name);
+    setShowCreateModal(false);
+    setSessionName('');
+  };
+
+  const handleJoinSubmit = async (e) => {
+    e.preventDefault();
+    const code = joinCode.trim().replace(/\D/g, '');
+    if (code.length === 6) {
+      const ok = await onJoinSession(code);
+      if (!ok) setJoinError('Sala no encontrada o ya finalizada');
+      else setJoinError('');
+    } else {
+      setJoinError('El código debe tener 6 dígitos');
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-large p-10 w-full max-w-md animate-fade-in">
+        <button
+          onClick={onGoHub}
+          className="mb-6 flex items-center gap-2 text-sm text-gray-400 dark:text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+        >
+          ← Volver a 1Scrum
+        </button>
+
+        <div className="text-center mb-10 select-none">
+          <div className="mb-4 text-6xl">☀️</div>
+          <div className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white mb-3 shadow-soft">
+            1Daily
+          </div>
+          <div className="w-20 h-1 bg-gradient-to-r from-amber-500 to-orange-500 mx-auto rounded-full mt-1 mb-4" />
+          <p className="text-xl font-medium text-gray-700 dark:text-gray-200">
+            Hola <span className="font-semibold text-amber-600 dark:text-amber-400">{userName}</span>!
+          </p>
+          <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">¿Listo para el daily?</p>
+        </div>
+
+        <div className="space-y-3">
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white py-4 rounded-2xl font-semibold text-lg hover:from-amber-400 hover:to-orange-400 transition-all duration-200 shadow-medium hover:shadow-large transform hover:-translate-y-0.5"
+          >
+            ✨ Crear Daily
+          </button>
+          <button
+            onClick={() => setShowJoinModal(true)}
+            className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 py-4 rounded-2xl font-semibold text-lg hover:border-amber-300 dark:hover:border-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-all duration-200 shadow-soft hover:shadow-medium transform hover:-translate-y-0.5"
+          >
+            🚪 Unirse a Daily
+          </button>
+        </div>
+
+        {/* Create Modal */}
+        {showCreateModal && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-large p-8 max-w-md w-full animate-scale-in">
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Nuevo Daily</h2>
+              <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">
+                Configurá la duración y el timer dentro de la sala
+              </p>
+              <form onSubmit={handleCreateSubmit}>
+                <input
+                  type="text"
+                  value={sessionName}
+                  onChange={(e) => setSessionName(e.target.value)}
+                  className="w-full px-5 py-4 border-2 border-gray-200 dark:border-gray-600 rounded-2xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 mb-6 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 transition-all duration-200"
+                  placeholder="Nombre (ej: Daily Sprint 14)"
+                  autoFocus
+                />
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { setShowCreateModal(false); setSessionName(''); }}
+                    className="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-2xl font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white py-3 px-4 rounded-2xl font-semibold hover:from-amber-400 hover:to-orange-400 transition-all duration-200 shadow-medium"
+                  >
+                    Crear
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Join Modal */}
+        {showJoinModal && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-large p-8 max-w-md w-full animate-scale-in">
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Unirse al Daily</h2>
+              <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">Ingresá el código de 6 dígitos</p>
+              <form onSubmit={handleJoinSubmit}>
+                <input
+                  type="text"
+                  value={joinCode}
+                  onChange={(e) => { setJoinCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setJoinError(''); }}
+                  className="w-full px-5 py-4 border-2 border-gray-200 dark:border-gray-600 rounded-2xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 mb-2 text-center text-3xl font-mono tracking-[0.3em] text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 transition-all duration-200"
+                  placeholder="000000"
+                  maxLength={6}
+                  autoFocus
+                  required
+                />
+                {joinError && (
+                  <p className="text-red-500 text-sm mb-4 flex items-center gap-2">
+                    <span>⚠️</span>{joinError}
+                  </p>
+                )}
+                <div className="flex gap-3 mt-6">
+                  <button
+                    type="button"
+                    onClick={() => { setShowJoinModal(false); setJoinCode(''); setJoinError(''); }}
+                    className="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-2xl font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white py-3 px-4 rounded-2xl font-semibold hover:from-amber-400 hover:to-orange-400 transition-all duration-200 shadow-medium"
+                  >
+                    Unirse
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default DailyHome;
