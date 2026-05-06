@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import { registerRetroNamespace } from './namespaces/retro.js';
 import { registerPlanNamespace } from './namespaces/plan.js';
+import { registerDailyNamespace } from './namespaces/daily.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -22,14 +23,15 @@ app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
 
 // Health check
-app.get('/health', (req, res) => res.json({ status: 'ok', apps: ['retro', 'plan'] }));
+app.get('/health', (req, res) => res.json({ status: 'ok', apps: ['retro', 'plan', 'daily'] }));
 
 // Register all mini-app namespaces
 registerRetroNamespace(io);
 registerPlanNamespace(io);
+registerDailyNamespace(io);
 
 const PORT = process.env.PORT || 3001;
 httpServer.listen(PORT, () => {
   console.log(`🚀 1Scrum server running on http://localhost:${PORT}`);
-  console.log(`   Namespaces: /retro  /plan`);
+  console.log(`   Namespaces: /retro  /plan  /daily`);
 });

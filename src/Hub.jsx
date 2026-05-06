@@ -33,9 +33,9 @@ const APPS = [
     description: 'Estructurá tu daily de 15 minutos con timer por participante y registro de impedimentos.',
     emoji: '☀️',
     badge: 'from-amber-500 to-orange-500',
-    cardLight: 'bg-amber-50 border-amber-200',
-    cardDark:  'dark:bg-amber-950/40 dark:border-amber-800',
-    available: false,
+    cardLight: 'bg-amber-50 border-amber-200 hover:border-amber-400 hover:bg-amber-100',
+    cardDark:  'dark:bg-amber-950/60 dark:border-amber-600 dark:hover:border-amber-400 dark:hover:bg-amber-900/80',
+    available: true,
   },
 ];
 
