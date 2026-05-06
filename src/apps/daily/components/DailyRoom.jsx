@@ -199,8 +199,10 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
   };
   const handleUserDone = () => socket.emit('user-done', { sessionId });
 
+  const shareLink = `${window.location.origin}/daily?session=${sessionId}`;
+
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(sessionId).then(() => {
+    navigator.clipboard.writeText(shareLink).then(() => {
       setCopySuccess(true);
       setTimeout(() => setCopySuccess(false), 2000);
     });
