@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSocket } from '../../shared/hooks/useSocket';
 import { useLocalName } from '../../shared/hooks/useLocalName';
@@ -19,17 +19,24 @@ function DailyApp({ darkMode, toggleDarkMode }) {
   const [isLeader, setIsLeader] = useState(false);
   const [inSession, setInSession] = useState(false);
 
-  // Handle ?session= deep link
-  useEffect(() => {
-    if (inSession || !userName) return;
+  // Capture the ?session= param once at mount (before any URL changes)
+  const pendingJoinCode = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
-    const sessionParam = params.get('session');
-    if (!sessionParam) return;
+    return params.get('session') || '';
+  }, []);
+
+  // Track whether we've already attempted the auto-join
+  const autoJoinAttempted = useRef(false);
+
+  // Auto-join when userName is available and a pending session code exists
+  useEffect(() => {
+    if (!pendingJoinCode || inSession || !userName || autoJoinAttempted.current) return;
+    autoJoinAttempted.current = true;
 
     const check = () => {
-      socket.emit('check-session', { sessionId: sessionParam }, ({ exists }) => {
+      socket.emit('check-session', { sessionId: pendingJoinCode }, ({ exists }) => {
         if (exists) {
-          setSessionId(sessionParam);
+          setSessionId(pendingJoinCode);
           setIsLeader(false);
           setInSession(true);
           window.history.replaceState({}, '', '/daily');
@@ -39,7 +46,7 @@ function DailyApp({ darkMode, toggleDarkMode }) {
 
     if (socket.connected) check();
     else socket.once('connect', check);
-  }, [userName, inSession, socket]);
+  }, [userName, inSession, socket, pendingJoinCode]);
 
   const handleAccept = () => { acceptConsent(); setConsent(true); };
 
@@ -99,6 +106,7 @@ function DailyApp({ darkMode, toggleDarkMode }) {
       userName={userName}
       onCreateSession={handleCreate}
       onJoinSession={handleJoin}
+      pendingCode={pendingJoinCode}
       darkMode={darkMode}
       toggleDarkMode={toggleDarkMode}
       onGoHub={() => navigate('/')}

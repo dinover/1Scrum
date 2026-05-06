@@ -1,11 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
-function DailyHome({ userName, onCreateSession, onJoinSession, darkMode, toggleDarkMode, onGoHub }) {
+function DailyHome({ userName, onCreateSession, onJoinSession, pendingCode = '', darkMode, toggleDarkMode, onGoHub }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [sessionName, setSessionName] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [joinError, setJoinError] = useState('');
+
+  // If a pendingCode was passed (from a shared link that didn't auto-join),
+  // open the join modal with the code pre-filled
+  useEffect(() => {
+    if (pendingCode) {
+      setJoinCode(pendingCode);
+      setShowJoinModal(true);
+    }
+  }, [pendingCode]);
 
   const handleCreateSubmit = (e) => {
     e.preventDefault();
