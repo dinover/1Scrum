@@ -47,12 +47,16 @@ function DailyHome({ userName, onCreateSession, onJoinSession, pendingCode = '',
         </button>
 
         <div className="text-center mb-10 select-none">
-          <div className="mb-4 text-6xl">☀️</div>
-          <div className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white mb-3 shadow-soft">
-            1Daily
-          </div>
-          <div className="w-20 h-1 bg-gradient-to-r from-amber-500 to-orange-500 mx-auto rounded-full mt-1 mb-4" />
-          <p className="text-xl font-medium text-gray-700 dark:text-gray-200">
+        <div className="mb-6 flex flex-col items-center">
+          <img
+            src={darkMode ? '/1DailyInverted.png' : '/1Daily.png'}
+            alt="1Daily logo"
+            className="select-none pointer-events-none logo-glow-amber"
+            style={{ width: '40%' }}
+            />
+            <div className="w-20 h-1 bg-gradient-to-r from-amber-500 to-orange-500 mx-auto rounded-full mt-3" />
+            </div>
+          <p className="text-xl font-medium text-gray-700 dark:text-gray-200 select-none">
             Hola <span className="font-semibold text-amber-600 dark:text-amber-400">{userName}</span>!
           </p>
           <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">¿Listo para el daily?</p>
