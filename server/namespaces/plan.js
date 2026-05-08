@@ -20,7 +20,7 @@ setInterval(() => {
   const SIX_HOURS = 6 * 60 * 60 * 1000;
   sessions.forEach((session, sessionId) => {
     if (now - session.createdAt > SIX_HOURS) {
-      console.log(`[plan] Removing expired session: ${sessionId}`);
+      console.log(`[plan] expire     sesión ${sessionId} "${session.name || ''}" eliminada (6h sin actividad)`);
       sessions.delete(sessionId);
     }
   });
@@ -30,7 +30,7 @@ export function registerPlanNamespace(io) {
   const plan = io.of('/plan');
 
   plan.on('connection', (socket) => {
-    console.log(`[plan] connected: ${socket.id}`);
+    console.log(`[plan] connect     ${socket.id}`);
 
     socket.on('check-session', ({ sessionId }, callback) => {
       if (callback) callback({ exists: sessions.has(sessionId) });
@@ -59,6 +59,7 @@ export function registerPlanNamespace(io) {
           revealed: false,
           history: []       // Past voting rounds
         });
+        console.log(`[plan] create     sesión ${sessionId} "${sessionName || ''}" por ${userName} [${deckType}]`);
       }
 
       const session = sessions.get(sessionId);
@@ -83,7 +84,11 @@ export function registerPlanNamespace(io) {
       });
 
       socket.data.sessionId = sessionId;
+      socket.data.userName = userName;
       socket.data.isLeader = isLeader && session.leaderId === socket.id;
+
+      const role = socket.data.isLeader ? 'leader' : 'member';
+      console.log(`[plan] join       ${userName} → sesión ${sessionId} (${role}, ${session.participants.length} en sesión)`);
 
       socket.emit('session-state', {
         ...session,
@@ -188,19 +193,19 @@ export function registerPlanNamespace(io) {
     });
 
     socket.on('disconnect', () => {
-      console.log(`[plan] disconnected: ${socket.id}`);
+      const name = socket.data.userName || socket.id;
       if (socket.data.sessionId) {
         const session = sessions.get(socket.data.sessionId);
         if (session) {
-          // If the leader disconnects, clear leaderId so they can reclaim
-          // the role when they reconnect (same logic as retro namespace)
-          if (session.leaderId === socket.id) {
-            session.leaderId = null;
-            console.log(`[plan] Leader disconnected from session ${socket.data.sessionId}, leaderId cleared`);
-          }
+          if (session.leaderId === socket.id) session.leaderId = null;
           session.participants = session.participants.filter(p => p.id !== socket.id);
+          console.log(`[plan] disconnect  ${name} ← sesión ${socket.data.sessionId} (${session.participants.length} en sesión)`);
           plan.to(socket.data.sessionId).emit('participants-updated', session.participants);
+        } else {
+          console.log(`[plan] disconnect  ${name} (sesión ya no existe)`);
         }
+      } else {
+        console.log(`[plan] disconnect  ${name} (sin sesión)`);
       }
     });
   });

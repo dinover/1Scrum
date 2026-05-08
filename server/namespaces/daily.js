@@ -9,6 +9,7 @@ setInterval(() => {
   sessions.forEach((session, sessionId) => {
     if (now - session.createdAt > TWELVE_HOURS) {
       clearSessionTimer(session);
+      console.log(`[daily] expire     sesión ${sessionId} "${session.name || ''}" eliminada (12h sin actividad)`);
       sessions.delete(sessionId);
     }
   });
@@ -117,7 +118,7 @@ export function registerDailyNamespace(io) {
   const daily = io.of('/daily');
 
   daily.on('connection', (socket) => {
-    console.log(`[daily] connected: ${socket.id}`);
+    console.log(`[daily] connect     ${socket.id}`);
 
     const hasActiveLeader = (session) => {
       if (!session?.participants) return false;
@@ -168,6 +169,7 @@ export function registerDailyNamespace(io) {
           timer: { active: false, remaining: 0, intervalId: null },
           isActive: true,
         });
+        console.log(`[daily] create     sesión ${sessionId} "${sessionName || ''}" por ${userName}`);
       }
 
       const session = sessions.get(sessionId);
@@ -197,7 +199,11 @@ export function registerDailyNamespace(io) {
       });
 
       socket.data.sessionId = sessionId;
+      socket.data.userName = userName;
       socket.data.isLeader = resolvedIsLeader;
+
+      const role = resolvedIsLeader ? 'leader' : 'member';
+      console.log(`[daily] join       ${userName} → sesión ${sessionId} (${role}, ${session.participants.length} en sesión)`);
 
       socket.emit('session-state', getSessionSnapshot(session, resolvedIsLeader));
       socket.to(sessionId).emit('participant-joined', { id: socket.id, name: userName, isLeader: resolvedIsLeader });
@@ -362,6 +368,7 @@ export function registerDailyNamespace(io) {
 
       if (session.currentStatusIndex >= session.readyOrder.length) {
         session.phase = 'ended';
+        console.log(`[daily] end        sesión ${sessionId} "${session.name || ''}" completada (todos hablaron)`);
         const htmlExport = generateHTMLExport(session);
         daily.to(session.leaderId).emit('daily-ended', { htmlExport });
         daily.to(sessionId).emit('daily-ended-notification');
@@ -382,6 +389,7 @@ export function registerDailyNamespace(io) {
 
       clearSessionTimer(session);
       session.phase = 'ended';
+      console.log(`[daily] end        sesión ${sessionId} "${session.name || ''}" terminada por ${socket.data.userName || session.leaderName} (${session.participants.length} participantes)`);
       const htmlExport = generateHTMLExport(session);
       daily.to(socket.id).emit('daily-ended', { htmlExport });
       daily.to(sessionId).emit('daily-ended-notification');
@@ -406,13 +414,18 @@ export function registerDailyNamespace(io) {
     });
 
     socket.on('disconnect', () => {
-      console.log(`[daily] disconnected: ${socket.id}`);
+      const name = socket.data.userName || socket.id;
       if (socket.data.sessionId) {
         const session = sessions.get(socket.data.sessionId);
         if (session) {
           session.participants = session.participants.filter(p => p.id !== socket.id);
+          console.log(`[daily] disconnect  ${name} ← sesión ${socket.data.sessionId} (${session.participants.length} en sesión)`);
           daily.to(socket.data.sessionId).emit('participants-updated', session.participants);
+        } else {
+          console.log(`[daily] disconnect  ${name} (sesión ya no existe)`);
         }
+      } else {
+        console.log(`[daily] disconnect  ${name} (sin sesión)`);
       }
     });
   });

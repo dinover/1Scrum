@@ -26,10 +26,36 @@ function RetroRoom({ socket, userName, roomId, retroName, isLeader: initialIsLea
 
   const isProcessingRoomStateRef = useRef(false);
   const lastProcessedRoomStateRef = useRef(null);
+  const hasConnectedOnceRef = useRef(false);
 
   useEffect(() => {
     if (roomId !== lastJoinedRoomId) { setHasJoined(false); setLastJoinedRoomId(roomId); }
   }, [roomId, lastJoinedRoomId]);
+
+  // Re-join automatically on socket reconnection (e.g. server restart)
+  useEffect(() => {
+    const handleConnect = () => {
+      if (hasConnectedOnceRef.current) {
+        setHasJoined(false);
+      }
+      hasConnectedOnceRef.current = true;
+    };
+    socket.on('connect', handleConnect);
+    return () => socket.off('connect', handleConnect);
+  }, [socket]);
+
+  // Handle room-error (room gone after server restart)
+  useEffect(() => {
+    if (!roomId) return;
+    const handleRoomError = ({ message }) => {
+      setToastMessage(`La sala no existe: ${message}`);
+      setToastType('error');
+      setShowToast(true);
+      setTimeout(onLeave, 2500);
+    };
+    socket.on('room-error', handleRoomError);
+    return () => socket.off('room-error', handleRoomError);
+  }, [roomId, socket, onLeave]);
 
   // Join room
   useEffect(() => {

@@ -156,7 +156,7 @@ function Card({ card, socket, roomId, columnId, currentUser, currentUserId, isLe
       {isEditing ? (
         <div>
           <textarea value={editText} onChange={(e) => setEditText(e.target.value)} onPaste={handlePaste}
-            className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-2xl resize-none focus:ring-2 focus:ring-violet-500 focus:border-violet-500 mb-3 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 transition-all duration-200"
+            className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-2xl resize-none focus:ring-2 focus:ring-violet-500 focus:border-violet-500 mb-3 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 transition-all duration-200 cursor-text"
             rows="3" autoFocus placeholder="Puedes pegar imágenes aquí..." />
           <div className="mb-3 relative">
             <input type="text" value={editImageUrl} onChange={handleImageUrlChange}
