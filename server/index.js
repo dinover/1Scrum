@@ -23,7 +23,10 @@ app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
 
 // Health check
-app.get('/health', (req, res) => res.json({ status: 'ok', apps: ['retro', 'plan', 'daily'] }));
+app.get('/health', (req, res) => {
+  console.log(`[health] ping desde ${req.headers['x-forwarded-for'] || req.ip}`);
+  res.json({ status: 'ok', apps: ['retro', 'plan', 'daily'] });
+});
 
 // Register all mini-app namespaces
 registerRetroNamespace(io);
