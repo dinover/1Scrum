@@ -50,7 +50,7 @@ setInterval(() => {
   const TWELVE_HOURS = 12 * 60 * 60 * 1000;
   rooms.forEach((room, roomId) => {
     if (now - room.createdAt > TWELVE_HOURS) {
-      console.log(`[retro] Removing expired room: ${roomId}`);
+      console.log(`[retro] expire     sala ${roomId} "${room.name || ''}" eliminada (12h sin actividad)`);
       rooms.delete(roomId);
     }
   });
@@ -99,7 +99,7 @@ export function registerRetroNamespace(io) {
   const retro = io.of('/retro');
 
   retro.on('connection', (socket) => {
-    console.log(`[retro] connected: ${socket.id}`);
+    console.log(`[retro] connect     ${socket.id}`);
 
     const hasActiveLeader = (room) => {
       if (!room?.participants) return false;
@@ -136,6 +136,7 @@ export function registerRetroNamespace(io) {
           youtubeUrl: null,
           isActive: true
         });
+        console.log(`[retro] create     sala ${roomId} "${retroName || ''}" por ${userName} [${retroStyle}]`);
       }
 
       const room = rooms.get(roomId);
@@ -166,7 +167,11 @@ export function registerRetroNamespace(io) {
       });
 
       socket.data.roomId = roomId;
+      socket.data.userName = userName;
       socket.data.isLeader = isLeader && room.leaderId === socket.id;
+
+      const role = socket.data.isLeader ? 'leader' : 'member';
+      console.log(`[retro] join       ${userName} → sala ${roomId} (${role}, ${room.participants.length} en sala)`);
 
       socket.emit('room-state', { ...room, myRole: socket.data.isLeader ? 'leader' : 'member' });
       socket.to(roomId).emit('participant-joined', { id: socket.id, name: userName, isLeader: socket.data.isLeader });
@@ -226,7 +231,7 @@ export function registerRetroNamespace(io) {
       }
     });
 
-    socket.on('add-card', ({ roomId, columnId, text, image }) => {
+    socket.on('add-card', ({ roomId, columnId, text, image, anonymous }) => {
       const room = rooms.get(roomId);
       if (room) {
         const participant = room.participants.find(p => p.id === socket.id);
@@ -236,7 +241,7 @@ export function registerRetroNamespace(io) {
             id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
             text: text?.trim() || '',
             image: image || null,
-            author: participant.name,
+            author: anonymous ? 'Anónimo' : participant.name,
             authorId: socket.id,
             status: 'confirmed',
             votes: { up: [], down: [] },
@@ -356,6 +361,7 @@ export function registerRetroNamespace(io) {
       const room = rooms.get(roomId);
       if (room && room.leaderId === socket.id) {
         room.isActive = false;
+        console.log(`[retro] end        sala ${roomId} "${room.name || ''}" terminada por ${socket.data.userName || room.leaderName} (${room.participants.length} participantes)`);
         const htmlExport = generateHTMLExport(room);
         retro.to(socket.id).emit('retro-ended', { htmlExport });
         retro.to(roomId).emit('retro-ended-notification');
@@ -386,13 +392,18 @@ export function registerRetroNamespace(io) {
     });
 
     socket.on('disconnect', () => {
-      console.log(`[retro] disconnected: ${socket.id}`);
+      const name = socket.data.userName || socket.id;
       if (socket.data.roomId) {
         const room = rooms.get(socket.data.roomId);
         if (room) {
           room.participants = room.participants.filter(p => p.id !== socket.id);
+          console.log(`[retro] disconnect  ${name} ← sala ${socket.data.roomId} (${room.participants.length} en sala)`);
           retro.to(socket.data.roomId).emit('participants-updated', room.participants);
+        } else {
+          console.log(`[retro] disconnect  ${name} (sala ya no existe)`);
         }
+      } else {
+        console.log(`[retro] disconnect  ${name} (sin sala)`);
       }
     });
   });

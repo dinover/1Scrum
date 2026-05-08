@@ -10,6 +10,7 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
   const [imageUrl, setImageUrl] = useState('');
   const [isLoadingImage, setIsLoadingImage] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isAnonymous, setIsAnonymous] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -100,13 +101,13 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
 
   const handleAddCard = async (e) => {
     e.preventDefault();
-    if ((newCardText.trim() || cardImage) && timerActive) {
-      socket.emit('add-card', { roomId, columnId: column.id, text: newCardText.trim() || '', image: cardImage || null });
-      setNewCardText(''); setCardImage(null); setImageUrl(''); setShowAddCard(false);
+    if (newCardText.trim() || cardImage) {
+      socket.emit('add-card', { roomId, columnId: column.id, text: newCardText.trim() || '', image: cardImage || null, anonymous: isAnonymous });
+      setNewCardText(''); setCardImage(null); setImageUrl(''); setIsAnonymous(false); setShowAddCard(false);
     }
   };
 
-  const handleCancel = () => { setShowAddCard(false); setNewCardText(''); setCardImage(null); setImageUrl(''); };
+  const handleCancel = () => { setShowAddCard(false); setNewCardText(''); setCardImage(null); setImageUrl(''); setIsAnonymous(false); };
 
   const visibleCards = column.cards.filter(card => card.status === 'confirmed');
 
@@ -136,7 +137,7 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
       </div>
 
       {/* Add card */}
-      {timerActive && (
+      {(timerActive || showAddCard) && (
         <div className="mb-5">
           {!showAddCard
             ? <button onClick={() => setShowAddCard(true)} className="w-full px-5 py-3 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/30 dark:to-purple-900/30 text-violet-700 dark:text-violet-300 rounded-2xl hover:from-violet-100 hover:to-purple-100 dark:hover:from-violet-900/40 dark:hover:to-purple-900/40 transition-all duration-200 font-semibold shadow-soft border border-violet-100 dark:border-violet-800">
@@ -144,9 +145,14 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
               </button>
             : (
               <form onSubmit={handleAddCard} className="space-y-3" onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }} onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }} onDrop={handleDrop}>
+                {!timerActive && (
+                  <p className="text-xs text-yellow-700 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl px-3 py-2 text-center">
+                    ⏱️ Tiempo terminado — podés enviar tu card
+                  </p>
+                )}
                 <div className={`border-2 rounded-2xl transition-all duration-200 ${isDragging ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-600'}`}>
                   <textarea value={newCardText} onChange={(e) => setNewCardText(e.target.value)} onPaste={handlePaste}
-                    className="w-full px-4 py-3 border-none rounded-2xl resize-none focus:ring-2 focus:ring-violet-500 focus:outline-none transition-all duration-200 text-gray-800 dark:text-gray-100 bg-transparent placeholder-gray-400"
+                    className="w-full px-4 py-3 border-none rounded-2xl resize-none focus:ring-2 focus:ring-violet-500 focus:outline-none transition-all duration-200 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 cursor-text"
                     placeholder={isDragging ? "Suelta la imagen aquí..." : "Escribe tu card aquí..."} rows="3" autoFocus />
                 </div>
                 {cardImage && (
@@ -160,6 +166,10 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
                 <div className="flex gap-2 flex-wrap">
                   <button type="button" onClick={() => fileInputRef.current?.click()} className="px-3 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 text-sm font-semibold">🖼️ Imagen</button>
                   <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
+                  <label className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-xl cursor-pointer select-none text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200">
+                    <input type="checkbox" checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} className="rounded" />
+                    Anónimo
+                  </label>
                   <button type="submit" disabled={!newCardText.trim() && !cardImage} className="flex-1 px-4 py-2.5 bg-gradient-to-r from-violet-700 to-violet-600 text-white rounded-2xl hover:from-violet-600 hover:to-violet-500 transition-all duration-200 font-semibold shadow-soft disabled:opacity-50 disabled:cursor-not-allowed">Agregar</button>
                   <button type="button" onClick={handleCancel} className="px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-2xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 font-semibold">Cancelar</button>
                 </div>
