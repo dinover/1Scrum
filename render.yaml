@@ -38,3 +38,17 @@ services:
           name: 1scrum-frontend
           type: web
           property: host
+      - key: FRONTEND_URL
+        fromService:
+          name: 1scrum-frontend
+          type: web
+          property: host
+      - key: BACKEND_URL
+        fromService:
+          name: 1scrum-backend
+          type: web
+          property: host
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false

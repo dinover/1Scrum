@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 
 const APPS = [
   {
@@ -99,7 +99,16 @@ function Hub({ darkMode, toggleDarkMode }) {
       </div>
 
       <p className="mt-10 text-white/40 text-sm select-none">
-        Sin costos · Sin registro · Código abierto
+        Sin costos · Código abierto
+      </p>
+
+      <p className="mt-3 text-sm">
+        <Link
+          to="/solicitar"
+          className="text-white/60 hover:text-white/90 underline underline-offset-4 transition-colors"
+        >
+          Solicitar acceso
+        </Link>
       </p>
     </div>
   );

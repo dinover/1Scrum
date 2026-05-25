@@ -5,6 +5,7 @@ import cors from 'cors';
 import { registerRetroNamespace } from './namespaces/retro.js';
 import { registerPlanNamespace } from './namespaces/plan.js';
 import { registerDailyNamespace } from './namespaces/daily.js';
+import solicitudesRouter from './routes/solicitudes.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -21,6 +22,9 @@ const io = new Server(httpServer, {
 
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
+
+// Solicitudes de acceso
+app.use('/api/solicitudes', solicitudesRouter);
 
 // Health check
 app.get('/health', (req, res) => {
