@@ -18,7 +18,8 @@ fi
 
 echo "== Subiendo $(git rev-parse --short HEAD) a ~/1scrum"
 git archive --format=tar HEAD package.json package-lock.json server deploy/vm |
-	"${SSH[@]}" 'mkdir -p ~/1scrum && rm -rf ~/1scrum/server ~/1scrum/deploy && tar -x -C ~/1scrum && touch ~/1scrum/.env'
+	"${SSH[@]}" 'mkdir -p ~/1scrum && rm -rf ~/1scrum/server && tar -x -C ~/1scrum && touch ~/1scrum/.env'
+# ~/1scrum/deploy/vm no se borra nunca: Caddy la tiene montada y, si se recrea la carpeta, queda viendo la vieja.
 
 "${SSH[@]}" 'bash -s' <<'REMOTE'
 set -euo pipefail
@@ -48,8 +49,13 @@ docker run --rm --volumes-from "$CADDY" -e DOMAIN="$(grep -oP '^DOMAIN=\K.*' $LS
 grep -qF "$IMPORT" "$ROOT" || cat "$CAND" > "$ROOT"
 rm -f "$CAND"
 if grep -qF '/etc/caddy/1scrum' "$OVR"; then
-	docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-	echo "== Caddy recargado"
+	if docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile; then
+		echo "== Caddy recargado"
+	else
+		# p. ej. el montaje quedó apuntando a una carpeta borrada: recrearlo lo vuelve a resolver
+		echo "== El reload falló: recreando Caddy"
+		cd "$LSS" && docker compose up -d --no-deps --force-recreate caddy
+	fi
 else
 	awk -v m="$MOUNT" '{ print } index($0, "/etc/caddy/Caddyfile:ro") { print m }' "$OVR" > "$OVR.tmp"
 	grep -qF '/etc/caddy/1scrum' "$OVR.tmp" || { echo "!! No encontré dónde montar 1Scrum en $OVR" >&2; rm -f "$OVR.tmp"; exit 1; }
