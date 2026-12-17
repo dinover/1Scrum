@@ -7,7 +7,7 @@ const APPS = [
     name: '1Retro',
     tagline: 'Retrospectivas ágiles',
     description: 'Organizá notas en columnas colaborativas con votación en tiempo real.',
-    logo: { light: '/logo.png', dark: '/logoInverted.png', size: [1280, 1280], crop: [345, 172, 931, 884], height: 76 },
+    logo: { light: '/logo.png', dark: '/logoInverted.png', size: [1280, 1280], crop: [345, 172, 931, 884], height: 36 },
     badge: 'from-violet-600 to-purple-600',
     cardLight: 'bg-violet-50 border-violet-200 hover:border-violet-400 hover:bg-violet-100',
     cardDark:  'dark:bg-violet-950/60 dark:border-violet-600 dark:hover:border-violet-400 dark:hover:bg-violet-900/80',
@@ -19,7 +19,7 @@ const APPS = [
     name: '1Plan',
     tagline: 'Planning Poker',
     description: 'Estimá user stories con tu equipo usando cartas. Fibonacci, T-shirt o potencias de 2.',
-    logo: { light: '/1Plan.png', dark: '/1PlanInverted.png', size: [502, 502], crop: [15, 50, 491, 340], height: 60 },
+    logo: { light: '/1PlanInverted.png', dark: '/1Plan.png', size: [502, 502], crop: [15, 50, 491, 340], height: 28 },
     badge: 'from-teal-600 to-cyan-600',
     cardLight: 'bg-teal-50 border-teal-200 hover:border-teal-400 hover:bg-teal-100',
     cardDark:  'dark:bg-teal-950/60 dark:border-teal-600 dark:hover:border-teal-400 dark:hover:bg-teal-900/80',
@@ -31,7 +31,7 @@ const APPS = [
     name: '1Daily',
     tagline: 'Daily Standup',
     description: 'Estructurá tu daily de 15 minutos con timer por participante y registro de impedimentos.',
-    logo: { light: '/1Daily.png', dark: '/1DailyInverted.png', size: [655, 655], crop: [134, 26, 522, 422], height: 76 },
+    logo: { light: '/1Daily.png', dark: '/1DailyInverted.png', size: [655, 655], crop: [134, 26, 522, 422], height: 36 },
     badge: 'from-amber-500 to-orange-500',
     cardLight: 'bg-amber-50 border-amber-200 hover:border-amber-400 hover:bg-amber-100',
     cardDark:  'dark:bg-amber-950/60 dark:border-amber-600 dark:hover:border-amber-400 dark:hover:bg-amber-900/80',
@@ -110,11 +110,11 @@ function Hub({ darkMode, toggleDarkMode }) {
                 Próximamente
               </span>
             )}
-            <div className="h-20 mb-4 flex items-center">
+            <div className="h-9 flex items-center gap-3 mb-3">
               <AppSymbol logo={app.logo} darkMode={darkMode} alt={`${app.name} logo`} />
-            </div>
-            <div className={`inline-block text-xs font-bold px-3 py-1 rounded-full bg-gradient-to-r ${app.badge} text-white mb-3 shadow-soft`}>
-              {app.name}
+              <div className={`text-xs font-bold px-3 py-1 rounded-full bg-gradient-to-r ${app.badge} text-white shadow-soft`}>
+                {app.name}
+              </div>
             </div>
             <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">{app.tagline}</h2>
             <p className="text-sm text-gray-500 dark:text-gray-300 leading-relaxed">{app.description}</p>
