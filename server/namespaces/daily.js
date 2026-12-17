@@ -1,6 +1,10 @@
 // server/namespaces/daily.js
 // All Socket.io logic for 1Daily, mounted on the /daily namespace
 
+import {
+  LIMITS, asObject, cleanText, clientIp, createLimiter, escapeHtml, guardSocket, isValidLeaderToken, isValidRoomCode, lookupLimiter
+} from '../security.js';
+
 const sessions = new Map();
 
 setInterval(() => {
@@ -52,12 +56,13 @@ function formatTime(s) {
 
 function generateHTMLExport(session) {
   const slotSec = session.slotSeconds;
+  const e = escapeHtml;
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Daily: ${session.name || 'Sin nombre'}</title>
+  <title>Daily: ${e(session.name || 'Sin nombre')}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; background: #fffbeb; }
     h1 { color: #92400e; border-bottom: 3px solid #f59e0b; padding-bottom: 10px; }
@@ -74,22 +79,22 @@ function generateHTMLExport(session) {
 </head>
 <body>
   <div class="info">
-    <h1>☀️ Daily: ${session.name || 'Sin nombre'}</h1>
-    <p><strong>Fecha:</strong> ${new Date(session.createdAt).toLocaleString('es-ES')}</p>
-    <p><strong>Leader:</strong> ${session.leaderName}</p>
-    <p><strong>Duración configurada:</strong> ${session.duration} min — ${formatTime(slotSec)} por slot</p>
-    <p><strong>Participantes:</strong> ${session.participants.map(p => p.name).join(', ')}</p>
+    <h1>☀️ Daily: ${e(session.name || 'Sin nombre')}</h1>
+    <p><strong>Fecha:</strong> ${e(new Date(session.createdAt).toLocaleString('es-ES'))}</p>
+    <p><strong>Leader:</strong> ${e(session.leaderName)}</p>
+    <p><strong>Duración configurada:</strong> ${Number(session.duration)} min — ${formatTime(slotSec)} por slot</p>
+    <p><strong>Participantes:</strong> ${session.participants.map(p => e(p.name)).join(', ')}</p>
   </div>
   ${session.readyOrder.map((p, i) => `
     <div class="user-card">
       <div class="user-name">
         <span class="order-badge">${i + 1}</span>
-        ${p.name}
+        ${e(p.name)}
       </div>
       <div class="user-time">⏱️ Tiempo asignado: ${formatTime(slotSec)}</div>
       <div class="items-title">Puntos del daily</div>
       ${p.items && p.items.length > 0
-        ? p.items.map(item => `<div class="item">• ${item}</div>`).join('')
+        ? p.items.map(item => `<div class="item">• ${e(item)}</div>`).join('')
         : '<div class="no-items">Sin puntos registrados</div>'
       }
     </div>
@@ -118,16 +123,8 @@ export function registerDailyNamespace(io) {
   const daily = io.of('/daily');
 
   daily.on('connection', (socket) => {
+    guardSocket(socket, 'daily');
     console.log(`[daily] connect     ${socket.id}`);
-
-    const hasActiveLeader = (session) => {
-      if (!session?.participants) return false;
-      return session.participants.some(p => {
-        if (!p.isLeader) return false;
-        const s = daily.sockets.get(p.id);
-        return s && s.connected;
-      });
-    };
 
     const makeOnFinish = (sessionId, phase) => () => {
       const s = sessions.get(sessionId);
@@ -140,24 +137,42 @@ export function registerDailyNamespace(io) {
       }
     };
 
-    socket.on('check-session', ({ sessionId }, callback) => {
-      if (callback) callback({ exists: sessions.has(sessionId) });
+    socket.on('check-session', (payload, callback) => {
+      if (typeof callback !== 'function') return;
+      const { sessionId } = asObject(payload);
+      if (!lookupLimiter(clientIp(socket))) return callback({ exists: false, rateLimited: true });
+      callback({ exists: isValidRoomCode(sessionId) && sessions.has(sessionId) });
     });
 
-    socket.on('join-session', ({ sessionId, userName, isLeader, sessionName }) => {
-      socket.join(sessionId);
+    socket.on('join-session', (payload) => {
+      const { sessionId, isLeader, leaderToken } = asObject(payload);
+      const userName = cleanText(asObject(payload).userName, LIMITS.nameLength) || 'Anónimo';
+      const sessionName = cleanText(asObject(payload).sessionName, LIMITS.titleLength);
 
-      if (!sessions.has(sessionId) && !isLeader) {
-        socket.emit('session-error', { message: 'Sala no encontrada o inactiva' });
+      if (!isValidRoomCode(sessionId)) {
+        socket.emit('session-error', { message: 'Código de sala inválido' });
         return;
       }
 
-      if (isLeader && !sessions.has(sessionId)) {
-        sessions.set(sessionId, {
+      const ip = clientIp(socket);
+      let session = sessions.get(sessionId);
+
+      if (!session) {
+        if (!isLeader || !isValidLeaderToken(leaderToken)) {
+          lookupLimiter(ip);
+          socket.emit('session-error', { message: 'Sala no encontrada o inactiva' });
+          return;
+        }
+        if (sessions.size >= LIMITS.maxRoomsPerApp || !createLimiter(ip)) {
+          socket.emit('session-error', { message: 'No se pueden crear más salas por ahora. Probá en unos minutos.' });
+          return;
+        }
+        session = {
           id: sessionId,
-          name: sessionName || '',
+          name: sessionName,
           createdAt: Date.now(),
           leaderId: socket.id,
+          leaderToken,
           leaderName: userName,
           participants: [],
           duration: 15,
@@ -168,28 +183,26 @@ export function registerDailyNamespace(io) {
           currentStatusIndex: -1,
           timer: { active: false, remaining: 0, intervalId: null },
           isActive: true,
-        });
-        console.log(`[daily] create     sesión ${sessionId} "${sessionName || ''}" por ${userName}`);
+        };
+        sessions.set(sessionId, session);
+        console.log(`[daily] create     sesión ${sessionId} "${sessionName}" por ${userName}`);
       }
 
-      const session = sessions.get(sessionId);
-      if (!session) return;
-
-      // Leader reconnection
-      if (!session.leaderId && userName === session.leaderName) {
-        session.leaderId = socket.id;
-        isLeader = true;
-      } else if (session.leaderId === socket.id) {
-        isLeader = true;
-      } else if (userName === session.leaderName && !hasActiveLeader(session)) {
-        session.leaderId = socket.id;
-        isLeader = true;
-      } else if (isLeader && session.leaderId && session.leaderId !== socket.id) {
-        isLeader = false;
+      const alreadyIn = session.participants.some(p => p.id === socket.id);
+      if (!alreadyIn && session.participants.length >= LIMITS.maxParticipants) {
+        socket.emit('session-error', { message: 'La sala está llena' });
+        return;
       }
 
+      // El rol de líder lo da el token secreto, no el nombre.
+      if (isValidLeaderToken(leaderToken) && leaderToken === session.leaderToken) {
+        session.leaderId = socket.id;
+        session.leaderName = userName;
+      }
+      const resolvedIsLeader = session.leaderId === socket.id;
+
+      socket.join(sessionId);
       session.participants = session.participants.filter(p => p.id !== socket.id);
-      const resolvedIsLeader = isLeader && session.leaderId === socket.id;
       session.participants.push({
         id: socket.id,
         name: userName,
@@ -210,7 +223,8 @@ export function registerDailyNamespace(io) {
       daily.to(sessionId).emit('participants-updated', session.participants);
     });
 
-    socket.on('set-leader-participates', ({ sessionId, participates }) => {
+    socket.on('set-leader-participates', (payload) => {
+      const { sessionId, participates } = asObject(payload);
       const session = sessions.get(sessionId);
       if (session && session.leaderId === socket.id && session.phase === 'lobby') {
         session.leaderParticipates = !!participates;
@@ -218,7 +232,8 @@ export function registerDailyNamespace(io) {
       }
     });
 
-    socket.on('set-daily-duration', ({ sessionId, duration }) => {
+    socket.on('set-daily-duration', (payload) => {
+      const { sessionId, duration } = asObject(payload);
       const session = sessions.get(sessionId);
       if (session && session.leaderId === socket.id && session.phase === 'lobby') {
         session.duration = Math.max(1, Math.min(120, parseInt(duration) || 15));
@@ -226,7 +241,8 @@ export function registerDailyNamespace(io) {
       }
     });
 
-    socket.on('start-daily-prep', ({ sessionId }) => {
+    socket.on('start-daily-prep', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id || session.phase !== 'lobby') return;
 
@@ -242,14 +258,17 @@ export function registerDailyNamespace(io) {
       startSessionTimer(session, daily, sessionId, makeOnFinish(sessionId, 'prep'));
     });
 
-    socket.on('user-ready', ({ sessionId, items }) => {
+    socket.on('user-ready', (payload) => {
+      const { sessionId, items } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.phase !== 'prep') return;
 
       const participant = session.participants.find(p => p.id === socket.id);
       if (!participant || participant.readyAt) return;
 
-      participant.items = Array.isArray(items) ? items.filter(i => i.trim()) : [];
+      participant.items = Array.isArray(items)
+        ? items.map(i => cleanText(i, LIMITS.textLength)).filter(Boolean).slice(0, LIMITS.maxItemsPerUser)
+        : [];
       participant.readyAt = Date.now();
 
       const readyIndex = session.readyOrder.push({ id: socket.id, name: participant.name, items: participant.items }) - 1;
@@ -265,26 +284,29 @@ export function registerDailyNamespace(io) {
       if (allReady) daily.to(sessionId).emit('all-ready');
     });
 
-    socket.on('pause-timer', ({ sessionId }) => {
+    socket.on('pause-timer', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id) return;
       clearSessionTimer(session);
       daily.to(sessionId).emit('timer-paused', session.timer.remaining);
     });
 
-    socket.on('resume-timer', ({ sessionId }) => {
+    socket.on('resume-timer', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id || session.timer.active) return;
       startSessionTimer(session, daily, sessionId, makeOnFinish(sessionId, session.phase));
     });
 
-    socket.on('modify-timer', ({ sessionId, newSeconds }) => {
+    socket.on('modify-timer', (payload) => {
+      const { sessionId, newSeconds } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id) return;
 
       const wasActive = session.timer.active;
       clearSessionTimer(session);
-      session.timer.remaining = Math.max(0, parseInt(newSeconds) || 0);
+      session.timer.remaining = Math.min(7200, Math.max(0, parseInt(newSeconds) || 0));
       daily.to(sessionId).emit('timer-modified', session.timer.remaining);
 
       if (wasActive) {
@@ -292,7 +314,8 @@ export function registerDailyNamespace(io) {
       }
     });
 
-    socket.on('reset-timer', ({ sessionId }) => {
+    socket.on('reset-timer', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id) return;
       clearSessionTimer(session);
@@ -300,7 +323,8 @@ export function registerDailyNamespace(io) {
       daily.to(sessionId).emit('timer-reset', session.slotSeconds);
     });
 
-    socket.on('start-status-phase', ({ sessionId }) => {
+    socket.on('start-status-phase', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id || session.phase !== 'prep') return;
 
@@ -328,7 +352,8 @@ export function registerDailyNamespace(io) {
       });
     });
 
-    socket.on('start-user-timer', ({ sessionId }) => {
+    socket.on('start-user-timer', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id || session.phase !== 'status') return;
 
@@ -347,7 +372,8 @@ export function registerDailyNamespace(io) {
       startSessionTimer(session, daily, sessionId, makeOnFinish(sessionId, 'status'));
     });
 
-    socket.on('user-done', ({ sessionId }) => {
+    socket.on('user-done', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.phase !== 'status') return;
 
@@ -358,7 +384,8 @@ export function registerDailyNamespace(io) {
       daily.to(sessionId).emit('status-timer-finished', { userId: socket.id });
     });
 
-    socket.on('next-user', ({ sessionId }) => {
+    socket.on('next-user', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id || session.phase !== 'status') return;
 
@@ -383,7 +410,8 @@ export function registerDailyNamespace(io) {
       }
     });
 
-    socket.on('end-daily', ({ sessionId }) => {
+    socket.on('end-daily', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (!session || session.leaderId !== socket.id) return;
 
@@ -396,8 +424,8 @@ export function registerDailyNamespace(io) {
       setTimeout(() => sessions.delete(sessionId), 5000);
     });
 
-    socket.on('leave-session', ({ sessionId }) => {
-      if (!sessionId) return;
+    socket.on('leave-session', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (session) {
         const wasLeader = session.leaderId === socket.id;

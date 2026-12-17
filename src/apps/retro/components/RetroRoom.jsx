@@ -1,3 +1,4 @@
+import { getLeaderToken } from '../../../shared/roomCode';
 import { useState, useEffect, useRef } from 'react';
 import Column from './Column';
 import TimerControl from './TimerControl';
@@ -47,11 +48,12 @@ function RetroRoom({ socket, userName, roomId, retroName, isLeader: initialIsLea
   // Handle room-error (room gone after server restart)
   useEffect(() => {
     if (!roomId) return;
-    const handleRoomError = ({ message }) => {
-      setToastMessage(`La sala no existe: ${message}`);
+    const handleRoomError = ({ message, soft }) => {
+      setToastMessage(soft ? message : `No se pudo entrar a la sala: ${message}`);
       setToastType('error');
       setShowToast(true);
-      setTimeout(onLeave, 2500);
+      // "soft": aviso dentro de la sala (por ejemplo, sin lugar para más imágenes); no hay que salir
+      if (!soft) setTimeout(onLeave, 2500);
     };
     socket.on('room-error', handleRoomError);
     return () => socket.off('room-error', handleRoomError);
@@ -67,7 +69,7 @@ function RetroRoom({ socket, userName, roomId, retroName, isLeader: initialIsLea
 
     const joinRoom = () => {
       const selectedStyle = localStorage.getItem('1scrum_retro_pendingStyle') || 'classic';
-      socket.emit('join-room', { roomId, userName, isLeader, retroName: retroName || '', retroStyle: selectedStyle });
+      socket.emit('join-room', { roomId, userName, isLeader, leaderToken: getLeaderToken('retro', roomId), retroName: retroName || '', retroStyle: selectedStyle });
       localStorage.removeItem('1scrum_retro_pendingStyle');
       setHasJoined(true);
     };

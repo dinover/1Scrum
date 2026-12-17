@@ -7,6 +7,7 @@ import ConsentModal from '../../shared/components/ConsentModal';
 import NameModal from '../../shared/components/NameModal';
 import RetroHome from './components/RetroHome';
 import RetroRoom from './components/RetroRoom';
+import { createLeaderToken, generateRoomCode, getLeaderToken, isRoomCode } from '../../shared/roomCode';
 
 function RetroApp({ darkMode, toggleDarkMode }) {
   const navigate = useNavigate();
@@ -23,14 +24,14 @@ function RetroApp({ darkMode, toggleDarkMode }) {
   useEffect(() => {
     if (inRoom || !userName) return;
     const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
-    if (!roomParam) return;
+    const roomParam = (params.get('room') || '').toUpperCase();
+    if (!isRoomCode(roomParam)) return;
 
     const check = () => {
       socket.emit('check-room', { roomId: roomParam }, ({ exists }) => {
         if (exists) {
           setRoomId(roomParam);
-          setIsLeader(false);
+          setIsLeader(!!getLeaderToken('retro', roomParam));
           setInRoom(true);
           window.history.replaceState({}, '', '/retro');
         }
@@ -44,7 +45,8 @@ function RetroApp({ darkMode, toggleDarkMode }) {
   const handleAccept = () => { acceptConsent(); setConsent(true); };
 
   const handleCreate = (name, styleId = 'classic') => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = generateRoomCode();
+    createLeaderToken('retro', code);
     setRetroName(name);
     setRoomId(code);
     setIsLeader(true);
@@ -55,13 +57,13 @@ function RetroApp({ darkMode, toggleDarkMode }) {
   const handleJoin = (code) => {
     return new Promise((resolve) => {
       const check = () => {
-        socket.emit('check-room', { roomId: code }, ({ exists }) => {
+        socket.emit('check-room', { roomId: code }, ({ exists, rateLimited }) => {
           if (exists) {
             setRoomId(code);
-            setIsLeader(false);
+            setIsLeader(!!getLeaderToken('retro', code));
             setInRoom(true);
           }
-          resolve(exists);
+          resolve(rateLimited ? 'rate-limited' : exists);
         });
       };
       if (socket.connected) check();

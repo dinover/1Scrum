@@ -1,6 +1,10 @@
 // server/namespaces/plan.js
 // All Socket.io logic for 1Plan (Planning Poker), mounted on the /plan namespace
 
+import {
+  LIMITS, asObject, cleanText, clientIp, createLimiter, guardSocket, isValidLeaderToken, isValidRoomCode, lookupLimiter
+} from '../security.js';
+
 // Standard Fibonacci-like Planning Poker deck
 const DECK_STANDARD = ['0', '1', '2', '3', '5', '8', '13', '21', '34', '55', '89', '?', '☕'];
 const DECK_TSHIRT = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '?'];
@@ -26,82 +30,112 @@ setInterval(() => {
   });
 }, 60 * 60 * 1000);
 
+// Lo que ven los clientes: sin el token del líder y sin los votos de los demás hasta revelar.
+function publicSession(session, socketId) {
+  const { leaderToken, votes, ...rest } = session;
+  return {
+    ...rest,
+    votes: session.revealed ? votes : {},
+    myVote: votes[socketId] || null,
+  };
+}
+
 export function registerPlanNamespace(io) {
   const plan = io.of('/plan');
 
   plan.on('connection', (socket) => {
+    guardSocket(socket, 'plan');
     console.log(`[plan] connect     ${socket.id}`);
 
-    socket.on('check-session', ({ sessionId }, callback) => {
-      if (callback) callback({ exists: sessions.has(sessionId) });
+    const isMember = (session) => !!session && session.participants.some(p => p.id === socket.id);
+    const isLeaderOf = (session) => !!session && session.leaderId === socket.id;
+
+    socket.on('check-session', (payload, callback) => {
+      if (typeof callback !== 'function') return;
+      const { sessionId } = asObject(payload);
+      if (!lookupLimiter(clientIp(socket))) return callback({ exists: false, rateLimited: true });
+      callback({ exists: isValidRoomCode(sessionId) && sessions.has(sessionId) });
     });
 
-    socket.on('join-session', ({ sessionId, userName, isLeader, sessionName, deckType = 'fibonacci' }) => {
-      socket.join(sessionId);
+    socket.on('join-session', (payload) => {
+      const { sessionId, isLeader, leaderToken, deckType } = asObject(payload);
+      const userName = cleanText(asObject(payload).userName, LIMITS.nameLength) || 'Anónimo';
+      const sessionName = cleanText(asObject(payload).sessionName, LIMITS.titleLength);
 
-      if (!sessions.has(sessionId) && !isLeader) {
-        socket.emit('session-error', { message: 'Sesión no encontrada' });
+      if (!isValidRoomCode(sessionId)) {
+        socket.emit('session-error', { message: 'Código de sesión inválido' });
         return;
       }
 
-      if (isLeader && !sessions.has(sessionId)) {
-        sessions.set(sessionId, {
+      const ip = clientIp(socket);
+      let session = sessions.get(sessionId);
+
+      if (!session) {
+        if (!isLeader || !isValidLeaderToken(leaderToken)) {
+          lookupLimiter(ip);
+          socket.emit('session-error', { message: 'Sesión no encontrada' });
+          return;
+        }
+        if (sessions.size >= LIMITS.maxRoomsPerApp || !createLimiter(ip)) {
+          socket.emit('session-error', { message: 'No se pueden crear más sesiones por ahora. Probá en unos minutos.' });
+          return;
+        }
+        const deckKey = DECKS[deckType] ? deckType : 'fibonacci';
+        session = {
           id: sessionId,
-          name: sessionName || '',
+          name: sessionName,
           createdAt: Date.now(),
           leaderId: socket.id,
+          leaderToken,
           leaderName: userName,
           participants: [],
-          deck: DECKS[deckType] || DECK_STANDARD,
-          deckType,
+          deck: DECKS[deckKey],
+          deckType: deckKey,
           currentStory: '',
           votes: {},        // { socketId: card }
           revealed: false,
           history: []       // Past voting rounds
-        });
-        console.log(`[plan] create     sesión ${sessionId} "${sessionName || ''}" por ${userName} [${deckType}]`);
+        };
+        sessions.set(sessionId, session);
+        console.log(`[plan] create     sesión ${sessionId} "${sessionName}" por ${userName} [${deckKey}]`);
       }
 
-      const session = sessions.get(sessionId);
-      if (!session) return;
+      if (!isMember(session) && session.participants.length >= LIMITS.maxParticipants) {
+        socket.emit('session-error', { message: 'La sesión está llena' });
+        return;
+      }
 
-      // Leader reconnection
-      if (!session.leaderId && userName === session.leaderName) {
+      // El rol de líder lo da el token secreto, no el nombre.
+      if (isValidLeaderToken(leaderToken) && leaderToken === session.leaderToken) {
         session.leaderId = socket.id;
-        isLeader = true;
-      } else if (session.leaderId === socket.id) {
-        isLeader = true;
-      } else if (isLeader && session.leaderId && session.leaderId !== socket.id) {
-        isLeader = false;
+        session.leaderName = userName;
       }
+      const amLeader = session.leaderId === socket.id;
 
+      socket.join(sessionId);
       session.participants = session.participants.filter(p => p.id !== socket.id);
       session.participants.push({
         id: socket.id,
         name: userName,
-        isLeader: isLeader && session.leaderId === socket.id,
+        isLeader: amLeader,
         hasVoted: !!session.votes[socket.id]
       });
 
       socket.data.sessionId = sessionId;
       socket.data.userName = userName;
-      socket.data.isLeader = isLeader && session.leaderId === socket.id;
+      socket.data.isLeader = amLeader;
 
-      const role = socket.data.isLeader ? 'leader' : 'member';
-      console.log(`[plan] join       ${userName} → sesión ${sessionId} (${role}, ${session.participants.length} en sesión)`);
+      console.log(`[plan] join       ${userName} → sesión ${sessionId} (${amLeader ? 'leader' : 'member'}, ${session.participants.length} en sesión)`);
 
-      socket.emit('session-state', {
-        ...session,
-        myVote: session.votes[socket.id] || null,
-        myRole: socket.data.isLeader ? 'leader' : 'member'
-      });
-
+      socket.emit('session-state', { ...publicSession(session, socket.id), myRole: amLeader ? 'leader' : 'member' });
       plan.to(sessionId).emit('participants-updated', session.participants);
     });
 
-    socket.on('set-story', ({ sessionId, story }) => {
+    socket.on('set-story', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
-      if (session && session.leaderId === socket.id) {
+      if (isLeaderOf(session)) {
+        const story = cleanText(asObject(payload).story, LIMITS.textLength);
         session.currentStory = story;
         session.votes = {};
         session.revealed = false;
@@ -111,36 +145,41 @@ export function registerPlanNamespace(io) {
       }
     });
 
-    socket.on('cast-vote', ({ sessionId, card }) => {
+    socket.on('cast-vote', (payload) => {
+      const { sessionId, card } = asObject(payload);
       const session = sessions.get(sessionId);
-      if (session && !session.revealed) {
-        session.votes[socket.id] = card;
-        session.participants = session.participants.map(p =>
-          p.id === socket.id ? { ...p, hasVoted: true } : p
-        );
-        plan.to(sessionId).emit('vote-cast', { participantId: socket.id });
-        plan.to(sessionId).emit('participants-updated', session.participants);
+      if (!isMember(session) || session.revealed) return;
+      if (card !== null && !session.deck.includes(card)) return;
 
-        // Auto-reveal when everyone has voted
-        const allVoted = session.participants.every(p => session.votes[p.id]);
-        if (allVoted) {
-          session.revealed = true;
-          plan.to(sessionId).emit('votes-revealed', { votes: session.votes });
-        }
-      }
-    });
+      if (card === null) delete session.votes[socket.id];
+      else session.votes[socket.id] = card;
+      session.participants = session.participants.map(p =>
+        p.id === socket.id ? { ...p, hasVoted: card !== null } : p
+      );
+      plan.to(sessionId).emit('vote-cast', { participantId: socket.id });
+      plan.to(sessionId).emit('participants-updated', session.participants);
 
-    socket.on('reveal-votes', ({ sessionId }) => {
-      const session = sessions.get(sessionId);
-      if (session && session.leaderId === socket.id) {
+      // Auto-reveal when everyone has voted
+      const allVoted = session.participants.every(p => session.votes[p.id]);
+      if (allVoted) {
         session.revealed = true;
         plan.to(sessionId).emit('votes-revealed', { votes: session.votes });
       }
     });
 
-    socket.on('reset-vote', ({ sessionId }) => {
+    socket.on('reveal-votes', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
-      if (session && session.leaderId === socket.id) {
+      if (isLeaderOf(session)) {
+        session.revealed = true;
+        plan.to(sessionId).emit('votes-revealed', { votes: session.votes });
+      }
+    });
+
+    socket.on('reset-vote', (payload) => {
+      const { sessionId } = asObject(payload);
+      const session = sessions.get(sessionId);
+      if (isLeaderOf(session)) {
         // Save round to history before resetting, then broadcast it
         let savedRound = null;
         if (session.currentStory && Object.keys(session.votes).length > 0) {
@@ -151,6 +190,7 @@ export function registerPlanNamespace(io) {
             timestamp: Date.now()
           };
           session.history.push(savedRound);
+          if (session.history.length > 200) session.history.shift();
         }
         session.votes = {};
         session.revealed = false;
@@ -161,9 +201,10 @@ export function registerPlanNamespace(io) {
       }
     });
 
-    socket.on('change-deck', ({ sessionId, deckType }) => {
+    socket.on('change-deck', (payload) => {
+      const { sessionId, deckType } = asObject(payload);
       const session = sessions.get(sessionId);
-      if (session && session.leaderId === socket.id && DECKS[deckType]) {
+      if (isLeaderOf(session) && DECKS[deckType]) {
         session.deckType = deckType;
         session.deck = DECKS[deckType];
         session.votes = {};
@@ -174,8 +215,8 @@ export function registerPlanNamespace(io) {
       }
     });
 
-    socket.on('leave-session', ({ sessionId }) => {
-      if (!sessionId) return;
+    socket.on('leave-session', (payload) => {
+      const { sessionId } = asObject(payload);
       const session = sessions.get(sessionId);
       if (session) {
         const wasLeader = session.leaderId === socket.id;

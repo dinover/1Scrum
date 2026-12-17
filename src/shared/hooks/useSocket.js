@@ -14,6 +14,8 @@ export function useSocket(namespace) {
   );
 
   useEffect(() => {
+    // StrictMode (dev) monta, desmonta y vuelve a montar: sin esto el socket queda desconectado
+    if (!socket.connected) socket.connect();
     return () => {
       socket.disconnect();
     };

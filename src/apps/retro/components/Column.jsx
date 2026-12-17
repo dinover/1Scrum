@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import Card from './Card';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
+import { imageBlobToDataUrl } from '../utils/cardImage';
 
 function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, timerActive, onUpdateTitle, onDelete, onSort, onDragStart, onDragEnd, onDragOver, onDrop }) {
   const [title, setTitle] = useState(column.title);
@@ -28,19 +29,6 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
     } catch { return false; }
   };
 
-  const optimizeImage = (blob) => new Promise((resolve) => {
-    if (blob.type === 'image/gif') { if (blob.size > 2097152) { resolve({ error: 'GIF muy grande (máx 2MB)' }); return; } resolve({ blob }); return; }
-    if (blob.size > 5242880) { resolve({ error: 'Imagen muy grande (máx 5MB)' }); return; }
-    if (blob.size > 3145728) {
-      const img = new Image(); const canvas = document.createElement('canvas'); const burl = URL.createObjectURL(blob);
-      img.onload = () => { URL.revokeObjectURL(burl); let { width, height } = img; if (width > 1920) { height = height * 1920 / width; width = 1920; } canvas.width = width; canvas.height = height; canvas.getContext('2d').drawImage(img, 0, 0, width, height); canvas.toBlob(opt => resolve({ blob: opt && opt.size < blob.size ? opt : blob }), blob.type, 0.85); };
-      img.onerror = () => { URL.revokeObjectURL(burl); resolve({ blob }); };
-      img.src = burl;
-    } else { resolve({ blob }); }
-  });
-
-  const fileToBase64 = (file) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); });
-
   const loadImageFromUrl = async (url) => {
     let tid;
     try {
@@ -52,22 +40,15 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
       const blob = await res.blob();
       if (!blob.type.startsWith('image/') && blob.type !== 'application/octet-stream') throw new Error('No es imagen');
       if (blob.size === 0) throw new Error('Imagen vacía');
-      const opt = await optimizeImage(blob);
-      if (opt.error) throw new Error(opt.error);
-      const base64 = await fileToBase64(opt.blob);
-      if (base64.length > 2000000) throw new Error('Muy grande');
-      return base64;
+      return await imageBlobToDataUrl(blob);
     } catch (e) { console.warn('Error cargando imagen:', e.message); return null; }
     finally { setIsLoadingImage(false); }
   };
 
   const processImage = async (file) => {
     if (!file.type.startsWith('image/')) return null;
-    const opt = await optimizeImage(file);
-    if (opt.error) { console.warn(opt.error); return null; }
-    const base64 = await fileToBase64(opt.blob);
-    if (base64.length > 2000000) { console.warn('Imagen muy grande'); return null; }
-    return base64;
+    try { return await imageBlobToDataUrl(file); }
+    catch (e) { console.warn(e.message); return null; }
   };
 
   const handleImageUrlChange = async (e) => {

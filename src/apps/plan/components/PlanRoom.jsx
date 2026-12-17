@@ -1,3 +1,4 @@
+import { getLeaderToken } from '../../../shared/roomCode';
 import { useState, useEffect, useRef } from 'react';
 import Toast from '../../../shared/components/Toast';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
@@ -32,7 +33,7 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
 
     const join = () => {
       const deckType = localStorage.getItem('1scrum_plan_pendingDeck') || 'fibonacci';
-      socket.emit('join-session', { sessionId, userName, isLeader, sessionName: sessionName || '', deckType });
+      socket.emit('join-session', { sessionId, userName, isLeader, leaderToken: getLeaderToken('plan', sessionId), sessionName: sessionName || '', deckType });
       localStorage.removeItem('1scrum_plan_pendingDeck');
       setHasJoined(true);
     };
@@ -42,6 +43,18 @@ function PlanRoom({ socket, userName, sessionId, sessionName, isLeader: initialI
 
     return () => socket.off('connect');
   }, [sessionId, userName, sessionName, socket, hasJoined]);
+
+  // El servidor rechazó la entrada (sesión inexistente, llena o sin lugar para crear otra)
+  useEffect(() => {
+    const onError = ({ message }) => {
+      setToastMessage(`No se pudo entrar a la sesión: ${message}`);
+      setToastType('error');
+      setShowToast(true);
+      setTimeout(onLeave, 2500);
+    };
+    socket.on('session-error', onError);
+    return () => socket.off('session-error', onError);
+  }, [socket, onLeave]);
 
   // Session state
   useEffect(() => {
