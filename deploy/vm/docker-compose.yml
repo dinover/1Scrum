@@ -1,0 +1,31 @@
+# Backend de 1Scrum en la VM de Oracle. Lo levanta scripts/deploy-vm.sh; ver deploy/vm/README.md.
+# Se cuelga de la red de Last Stick Standing para que su Caddy (dueño de los puertos 80/443) lo alcance
+# como onescrum-api:3001. Este contenedor no publica ningún puerto.
+name: onescrum
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/vm/Dockerfile
+    container_name: onescrum-api
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - CORS_ORIGIN=${CORS_ORIGIN:-https://1scrum.leinonair.com}
+    expose:
+      - "3001"
+    mem_limit: 160m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    networks:
+      - edge
+
+networks:
+  edge:
+    external: true
+    name: laststickstanding_default

@@ -1,0 +1,5 @@
+# API de 1Scrum (Socket.io). Lo importa el Caddyfile principal de la VM; ver deploy/vm/README.md.
+# La dirección sslip.io anda sin DNS, sirve para probar mientras el registro de 1scrum-api no exista.
+1scrum-api.leinonair.com, 1scrum-api.147-15-101-103.sslip.io {
+	reverse_proxy onescrum-api:3001
+}
