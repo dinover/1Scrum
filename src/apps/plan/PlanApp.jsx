@@ -7,6 +7,7 @@ import ConsentModal from '../../shared/components/ConsentModal';
 import NameModal from '../../shared/components/NameModal';
 import PlanHome from './components/PlanHome';
 import PlanRoom from './components/PlanRoom';
+import { createLeaderToken, generateRoomCode, getLeaderToken, isRoomCode } from '../../shared/roomCode';
 
 function PlanApp({ darkMode, toggleDarkMode }) {
   const navigate = useNavigate();
@@ -23,15 +24,14 @@ function PlanApp({ darkMode, toggleDarkMode }) {
   useEffect(() => {
     if (inSession || !userName) return;
     const params = new URLSearchParams(window.location.search);
-    const sessionParam = params.get('session');
-    if (!sessionParam) return;
+    const sessionParam = (params.get('session') || '').toUpperCase();
+    if (!isRoomCode(sessionParam)) return;
 
     const check = () => {
       socket.emit('check-session', { sessionId: sessionParam }, ({ exists }) => {
         if (exists) {
-          const savedLeader = localStorage.getItem(`1scrum_plan_leader_${sessionParam}`);
           setSessionId(sessionParam);
-          setIsLeader(savedLeader === userName);
+          setIsLeader(!!getLeaderToken('plan', sessionParam));
           setInSession(true);
           window.history.replaceState({}, '', '/plan');
         }
@@ -46,27 +46,25 @@ function PlanApp({ darkMode, toggleDarkMode }) {
   const handleAccept = () => { acceptConsent(); setConsent(true); };
 
   const handleCreate = (name, deckType = 'fibonacci') => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = generateRoomCode();
+    createLeaderToken('plan', code);
     setSessionName(name);
     setSessionId(code);
     setIsLeader(true);
     localStorage.setItem('1scrum_plan_pendingDeck', deckType);
-    // Persist leader identity so reconnect after page refresh works
-    localStorage.setItem(`1scrum_plan_leader_${code}`, userName);
     setInSession(true);
   };
 
   const handleJoin = (code) => {
     return new Promise((resolve) => {
       const check = () => {
-        socket.emit('check-session', { sessionId: code }, ({ exists }) => {
+        socket.emit('check-session', { sessionId: code }, ({ exists, rateLimited }) => {
           if (exists) {
-            const savedLeader = localStorage.getItem(`1scrum_plan_leader_${code}`);
             setSessionId(code);
-            setIsLeader(savedLeader === userName);
+            setIsLeader(!!getLeaderToken('plan', code));
             setInSession(true);
           }
-          resolve(exists);
+          resolve(rateLimited ? 'rate-limited' : exists);
         });
       };
       if (socket.connected) check();

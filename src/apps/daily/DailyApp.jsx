@@ -7,6 +7,7 @@ import ConsentModal from '../../shared/components/ConsentModal';
 import NameModal from '../../shared/components/NameModal';
 import DailyHome from './components/DailyHome';
 import DailyRoom from './components/DailyRoom';
+import { createLeaderToken, generateRoomCode, getLeaderToken, isRoomCode } from '../../shared/roomCode';
 
 function DailyApp({ darkMode, toggleDarkMode }) {
   const navigate = useNavigate();
@@ -22,7 +23,8 @@ function DailyApp({ darkMode, toggleDarkMode }) {
   // Capture the ?session= param once at mount (before any URL changes)
   const pendingJoinCode = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('session') || '';
+    const code = (params.get('session') || '').toUpperCase();
+    return isRoomCode(code) ? code : '';
   }, []);
 
   // Track whether we've already attempted the auto-join
@@ -37,7 +39,7 @@ function DailyApp({ darkMode, toggleDarkMode }) {
       socket.emit('check-session', { sessionId: pendingJoinCode }, ({ exists }) => {
         if (exists) {
           setSessionId(pendingJoinCode);
-          setIsLeader(false);
+          setIsLeader(!!getLeaderToken('daily', pendingJoinCode));
           setInSession(true);
           window.history.replaceState({}, '', '/daily');
         }
@@ -51,7 +53,8 @@ function DailyApp({ darkMode, toggleDarkMode }) {
   const handleAccept = () => { acceptConsent(); setConsent(true); };
 
   const handleCreate = (name) => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = generateRoomCode();
+    createLeaderToken('daily', code);
     setSessionName(name);
     setSessionId(code);
     setIsLeader(true);
@@ -61,13 +64,13 @@ function DailyApp({ darkMode, toggleDarkMode }) {
   const handleJoin = (code) => {
     return new Promise((resolve) => {
       const check = () => {
-        socket.emit('check-session', { sessionId: code }, ({ exists }) => {
+        socket.emit('check-session', { sessionId: code }, ({ exists, rateLimited }) => {
           if (exists) {
             setSessionId(code);
-            setIsLeader(false);
+            setIsLeader(!!getLeaderToken('daily', code));
             setInSession(true);
           }
-          resolve(exists);
+          resolve(rateLimited ? 'rate-limited' : exists);
         });
       };
       if (socket.connected) check();

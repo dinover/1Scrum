@@ -1,3 +1,4 @@
+import { getLeaderToken } from '../../../shared/roomCode';
 import { useState, useEffect, useRef } from 'react';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 
@@ -48,6 +49,7 @@ function DailyRoom({ socket, userName, sessionId, sessionName: propSessionName, 
       sessionId,
       userName,
       isLeader: propIsLeader,
+      leaderToken: getLeaderToken('daily', sessionId),
       sessionName: propSessionName,
     });
 

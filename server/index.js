@@ -16,11 +16,13 @@ console.log('🌐 CORS Origins:', allowedOrigins);
 console.log('🔧 NODE_ENV:', process.env.NODE_ENV || 'development');
 
 const io = new Server(httpServer, {
-  cors: { origin: allowedOrigins, methods: ['GET', 'POST'], credentials: true }
+  cors: { origin: allowedOrigins, methods: ['GET', 'POST'], credentials: true },
+  // tope por mensaje (lo más grande que entra es una imagen de card en base64; ver server/security.js)
+  maxHttpBufferSize: 1.1e6,
 });
 
+app.disable('x-powered-by');
 app.use(cors({ origin: allowedOrigins, credentials: true }));
-app.use(express.json());
 
 // Health check
 app.get('/health', (req, res) => {
