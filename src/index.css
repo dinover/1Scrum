@@ -89,3 +89,7 @@ input, textarea,
 *:not(input):not(textarea):not([contenteditable="true"]) {
   caret-color: transparent;
 }
+/* caret-color se hereda: sin esto los campos heredan el transparent de su contenedor */
+input, textarea, [contenteditable="true"] {
+  caret-color: auto;
+}

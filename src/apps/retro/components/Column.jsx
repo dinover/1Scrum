@@ -150,9 +150,10 @@ function Column({ column, socket, roomId, currentUser, currentUserId, isLeader, 
                     ⏱️ Tiempo terminado — podés enviar tu card
                   </p>
                 )}
-                <div className={`border-2 rounded-2xl transition-all duration-200 ${isDragging ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-600'}`}>
+                {/* el foco se marca en el contenedor (focus-within) para que cubra todo el bloque */}
+                <div className={`border-2 rounded-2xl overflow-hidden transition-all duration-200 focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-500/30 ${isDragging ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700'}`}>
                   <textarea value={newCardText} onChange={(e) => setNewCardText(e.target.value)} onPaste={handlePaste}
-                    className="w-full px-4 py-3 border-none rounded-2xl resize-none focus:ring-2 focus:ring-violet-500 focus:outline-none transition-all duration-200 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 cursor-text"
+                    className="block w-full px-4 py-3 border-none resize-none focus:ring-0 focus:outline-none text-gray-800 dark:text-gray-100 bg-transparent placeholder-gray-400 cursor-text"
                     placeholder={isDragging ? "Suelta la imagen aquí..." : "Escribe tu card aquí..."} rows="3" autoFocus />
                 </div>
                 {cardImage && (
